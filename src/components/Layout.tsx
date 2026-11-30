@@ -5,23 +5,23 @@ import { useSessao } from '../sessao'
 import { api } from '../api/cliente'
 import { useCarregar } from '../useCarregar'
 import { useTema } from '../useTema'
-import { DialogoNovaSecao } from './DialogoNovaSecao'
+import { DialogoNovoDominio } from './DialogoNovoDominio'
 
 export function Layout() {
-  const secoes = useCarregar(() => api.listarSecoes(), [])
+  const dominios = useCarregar(() => api.listarDominios(), [])
   const { tema, alternar } = useTema()
   const navegar = useNavigate()
   const [filtro, setFiltro] = useState('')
   const [termo, setTermo] = useState('')
-  const [novaSecaoAberta, setNovaSecaoAberta] = useState(false)
+  const [novoDominioAberto, setNovoDominioAberto] = useState(false)
   const { usuario, sair } = useSessao()
 
 
   const visiveis = useMemo(() => {
     const busca = filtro.trim().toLocaleLowerCase('pt-BR')
-    return (secoes.dados ?? []).filter((secao) =>
-      secao.nome.toLocaleLowerCase('pt-BR').includes(busca))
-  }, [secoes.dados, filtro])
+    return (dominios.dados ?? []).filter((dominio) =>
+      dominio.nome.toLocaleLowerCase('pt-BR').includes(busca))
+  }, [dominios.dados, filtro])
 
   function buscar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault()
@@ -98,7 +98,7 @@ export function Layout() {
           <button
             type="button"
             className="botao-icone"
-            onClick={() => setNovaSecaoAberta(true)}
+            onClick={() => setNovoDominioAberto(true)}
             aria-label="Criar nova seção"
             title="Criar nova seção"
           >
@@ -107,9 +107,9 @@ export function Layout() {
         </div>
 
         <div className="filtro">
-          <label htmlFor="filtro-secoes" className="visualmente-oculto">Filtrar seções por nome</label>
+          <label htmlFor="filtro-dominios" className="visualmente-oculto">Filtrar seções por nome</label>
           <input
-            id="filtro-secoes"
+            id="filtro-dominios"
             type="search"
             value={filtro}
             onChange={(evento) => setFiltro(evento.target.value)}
@@ -117,17 +117,17 @@ export function Layout() {
           />
         </div>
 
-        {secoes.erro && <p className="alerta" role="alert">{secoes.erro}</p>}
+        {dominios.erro && <p className="alerta" role="alert">{dominios.erro}</p>}
 
         <nav aria-label="Seções">
-          <ul className="secoes">
-            {visiveis.map((secao) => (
-              <li key={secao.id}>
+          <ul className="dominios">
+            {visiveis.map((dominio) => (
+              <li key={dominio.id}>
                 <NavLink
-                  to={`/secoes/${secao.id}`}
-                  className={({ isActive }) => (isActive ? 'secao secao--ativa' : 'secao')}
+                  to={`/dominios/${dominio.id}`}
+                  className={({ isActive }) => (isActive ? 'dominio dominio--ativa' : 'dominio')}
                 >
-                  {secao.nome}
+                  {dominio.nome}
                 </NavLink>
               </li>
             ))}
@@ -139,13 +139,13 @@ export function Layout() {
         <Outlet />
       </main>
 
-      <DialogoNovaSecao
-        aberto={novaSecaoAberta}
-        aoFechar={() => setNovaSecaoAberta(false)}
-        aoCriar={(secao) => {
-          setNovaSecaoAberta(false)
-          secoes.recarregar()
-          navegar(`/secoes/${secao.id}`)
+      <DialogoNovoDominio
+        aberto={novoDominioAberto}
+        aoFechar={() => setNovoDominioAberto(false)}
+        aoCriar={(dominio) => {
+          setNovoDominioAberto(false)
+          dominios.recarregar()
+          navegar(`/dominios/${dominio.id}`)
         }}
       />
     </div>

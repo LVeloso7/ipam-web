@@ -1,16 +1,16 @@
 import { type FormEvent, useId, useState } from 'react'
 import { api, ErroApi, mensagemDeErro } from '../api/cliente'
-import type { Secao } from '../api/tipos'
+import type { Dominio } from '../api/tipos'
 import { Campo } from './Campo'
 import { Dialogo } from './Dialogo'
 
 interface Props {
   aberto: boolean
   aoFechar: () => void
-  aoCriar: (secao: Secao) => void
+  aoCriar: (dominio: Dominio) => void
 }
 
-export function DialogoNovaSecao({ aberto, aoFechar, aoCriar }: Props) {
+export function DialogoNovoDominio({ aberto, aoFechar, aoCriar }: Props) {
   const id = useId()
   const [nome, setNome] = useState('')
   const [descricao, setDescricao] = useState('')
@@ -36,9 +36,9 @@ export function DialogoNovaSecao({ aberto, aoFechar, aoCriar }: Props) {
     setErros({})
     setErroGeral(null)
     try {
-      const secao = await api.criarSecao({ nome, descricao: descricao.trim() || null })
+      const dominio = await api.criarDominio({ nome, descricao: descricao.trim() || null })
       limpar()
-      aoCriar(secao)
+      aoCriar(dominio)
     } catch (e) {
       if (e instanceof ErroApi && e.erros) {
         setErros(e.erros)

@@ -59,7 +59,7 @@ export function PaginaSubRede() {
   return (
     <section>
       <nav className="migalhas" aria-label="Localização">
-        <Link to={`/secoes/${s.secaoId}`}>{s.secaoNome}</Link>
+        <Link to={`/dominios/${s.dominioId}`}>{s.dominioNome}</Link>
         {s.paiId !== null && (
           <>
             <span aria-hidden="true">/</span>

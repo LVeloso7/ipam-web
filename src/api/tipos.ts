@@ -5,7 +5,7 @@ export interface Vrf {
   descricao: string | null
 }
 
-export interface Secao {
+export interface Dominio {
   id: number
   nome: string
   descricao: string | null
@@ -22,8 +22,8 @@ export interface SubRede {
   id: number
   vrfId: number
   vrfNome: string
-  secaoId: number
-  secaoNome: string
+  dominioId: number
+  dominioNome: string
   cidr: string
   paiId: number | null
   vlanId: number | null
@@ -63,7 +63,7 @@ export interface ProximoIp {
 
 export interface Resumo {
   vrfs: number
-  secoes: number
+  dominios: number
   subRedes: number
   vlans: number
   enderecosIp: number
@@ -88,19 +88,19 @@ export interface ResultadoBusca {
 
 export interface Vlan {
   id: number
-  secaoId: number
+  dominioId: number
   numero: number
   nome: string
   descricao: string | null
 }
 
-export interface NovaSecao {
+export interface NovoDominio {
   nome: string
   descricao: string | null
 }
 
 export interface NovaSubRede {
-  secaoId: number
+  dominioId: number
   cidr: string
   vlanId: number | null
   unidade: string | null

@@ -10,12 +10,12 @@ import { DialogoNovaSubRede } from '../components/DialogoNovaSubRede'
 import { EsqueletoTabela, EsqueletoTitulo } from '../components/Esqueleto'
 import { useCarregar } from '../useCarregar'
 
-export function PaginaSecao() {
-  const { secaoId } = useParams()
-  const id = Number(secaoId)
+export function PaginaDominio() {
+  const { dominioId } = useParams()
+  const id = Number(dominioId)
 
-  const secao = useCarregar(() => api.buscarSecao(id), [id])
-  const subRedes = useCarregar(() => api.listarSubRedesDaSecao(id), [id])
+  const dominio = useCarregar(() => api.buscarDominio(id), [id])
+  const subRedes = useCarregar(() => api.listarSubRedesDaDominio(id), [id])
   const [novaSubRedeAberta, setNovaSubRedeAberta] = useState(false)
 
   const linhas = useMemo(
@@ -25,8 +25,8 @@ export function PaginaSecao() {
   const variasVrfs = new Set(subRedes.dados?.map((s) => s.vrfId)).size > 1
   const vrfSugeridaId = subRedes.dados?.[0]?.vrfId ?? null
 
-  if (secao.erro) return <p className="alerta" role="alert">{secao.erro}</p>
-  if (!secao.dados || (subRedes.carregando && !subRedes.dados)) {
+  if (dominio.erro) return <p className="alerta" role="alert">{dominio.erro}</p>
+  if (!dominio.dados || (subRedes.carregando && !subRedes.dados)) {
     return (
       <>
         <EsqueletoTitulo />
@@ -39,8 +39,8 @@ export function PaginaSecao() {
     <section>
       <div className="cabecalho-pagina">
         <div>
-          <h1 className="titulo">{secao.dados.nome}</h1>
-          {secao.dados.descricao && <p className="subtitulo">{secao.dados.descricao}</p>}
+          <h1 className="titulo">{dominio.dados.nome}</h1>
+          {dominio.dados.descricao && <p className="subtitulo">{dominio.dados.descricao}</p>}
         </div>
         <button type="button" className="botao" onClick={() => setNovaSubRedeAberta(true)}>
           <Plus size={16} aria-hidden="true" />
@@ -103,7 +103,7 @@ export function PaginaSecao() {
 
       <DialogoNovaSubRede
         aberto={novaSubRedeAberta}
-        secao={secao.dados}
+        dominio={dominio.dados}
         vrfSugeridaId={vrfSugeridaId}
         aoFechar={() => setNovaSubRedeAberta(false)}
         aoCriar={() => {

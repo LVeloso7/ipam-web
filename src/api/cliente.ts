@@ -1,5 +1,5 @@
 import type {
-  EnderecoIp, ProblemDetail, ProximoIp, Resumo, Secao, SubRede, Vrf, ResultadoBusca, NovaSecao, NovaSubRede, Vlan, Usuario,
+  EnderecoIp, ProblemDetail, ProximoIp, Resumo, Dominio, SubRede, Vrf, ResultadoBusca, NovoDominio, NovaSubRede, Vlan, Usuario,
 } from './tipos'
 
 export class ErroApi extends Error {
@@ -53,11 +53,11 @@ export const api = {
 
   listarVrfs: () => requisicao<Vrf[]>('/vrfs'),
 
-  listarSecoes: () => requisicao<Secao[]>('/secoes'),
+  listarDominios: () => requisicao<Dominio[]>('/dominios'),
 
-  buscarSecao: (id: number) => requisicao<Secao>(`/secoes/${id}`),
-  listarSubRedesDaSecao: (secaoId: number) =>
-    requisicao<SubRede[]>(`/secoes/${secaoId}/sub-redes`),
+  buscarDominio: (id: number) => requisicao<Dominio>(`/dominios/${id}`),
+  listarSubRedesDaDominio: (dominioId: number) =>
+    requisicao<SubRede[]>(`/dominios/${dominioId}/sub-redes`),
 
   buscarSubRede: (id: number) => requisicao<SubRede>(`/sub-redes/${id}`),
   listarCriticas: () => requisicao<SubRede[]>('/sub-redes/criticas'),
@@ -69,11 +69,11 @@ export const api = {
     requisicao<ProximoIp>(`/sub-redes/${subRedeId}/ips/proximo-livre`),
   listarFilhas: (id: number) => requisicao<SubRede[]>(`/sub-redes/${id}/filhas`),
 
-  criarSecao: (dados: NovaSecao) =>
-    requisicao<Secao>('/secoes', { method: 'POST', body: JSON.stringify(dados) }),
+  criarDominio: (dados: NovoDominio) =>
+    requisicao<Dominio>('/dominios', { method: 'POST', body: JSON.stringify(dados) }),
 
-  listarVlansDaSecao: (secaoId: number) =>
-    requisicao<Vlan[]>(`/secoes/${secaoId}/vlans`),
+  listarVlansDaDominio: (dominioId: number) =>
+    requisicao<Vlan[]>(`/dominios/${dominioId}/vlans`),
 
   criarSubRede: (vrfId: number, dados: NovaSubRede) =>
     requisicao<SubRede>(`/vrfs/${vrfId}/sub-redes`, {

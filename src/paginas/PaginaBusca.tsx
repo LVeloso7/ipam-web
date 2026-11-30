@@ -100,7 +100,7 @@ export function PaginaBusca() {
                       </Link>
                     </td>
                     <td>{s.descricao ?? '—'}</td>
-                    <td><Link to={`/secoes/${s.secaoId}`}>{s.secaoNome}</Link></td>
+                    <td><Link to={`/dominios/${s.dominioId}`}>{s.dominioNome}</Link></td>
                     <td>{s.vrfNome}</td>
                     <td><BarraOcupacao ocupacao={s.ocupacao} /></td>
                   </tr>

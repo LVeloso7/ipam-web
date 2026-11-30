@@ -1,19 +1,19 @@
 import { type FormEvent, useId, useState } from 'react'
 import { api, ErroApi, mensagemDeErro } from '../api/cliente'
-import type { Secao, SubRede } from '../api/tipos'
+import type { Dominio, SubRede } from '../api/tipos'
 import { useCarregar } from '../useCarregar'
 import { Campo } from './Campo'
 import { Dialogo } from './Dialogo'
 
 interface Props {
   aberto: boolean
-  secao: Secao
+  dominio: Dominio
   vrfSugeridaId: number | null
   aoFechar: () => void
   aoCriar: (subRede: SubRede) => void
 }
 
-export function DialogoNovaSubRede({ aberto, secao, vrfSugeridaId, aoFechar, aoCriar }: Props) {
+export function DialogoNovaSubRede({ aberto, dominio, vrfSugeridaId, aoFechar, aoCriar }: Props) {
   const id = useId()
 
   // As listas só são buscadas quando o diálogo abre.
@@ -22,8 +22,8 @@ export function DialogoNovaSubRede({ aberto, secao, vrfSugeridaId, aoFechar, aoC
     [aberto],
   )
   const vlans = useCarregar(
-    () => (aberto ? api.listarVlansDaSecao(secao.id) : Promise.resolve([])),
-    [aberto, secao.id],
+    () => (aberto ? api.listarVlansDaDominio(dominio.id) : Promise.resolve([])),
+    [aberto, dominio.id],
   )
 
   const [vrfId, setVrfId] = useState('')
@@ -60,7 +60,7 @@ export function DialogoNovaSubRede({ aberto, secao, vrfSugeridaId, aoFechar, aoC
     setErroGeral(null)
     try {
       const subRede = await api.criarSubRede(Number(vrfEscolhida), {
-        secaoId: secao.id,
+        dominioId: dominio.id,
         cidr,
         vlanId: vlanId ? Number(vlanId) : null,
         unidade: unidade.trim() || null,
@@ -80,7 +80,7 @@ export function DialogoNovaSubRede({ aberto, secao, vrfSugeridaId, aoFechar, aoC
   }
 
   return (
-    <Dialogo aberto={aberto} titulo={`Nova sub-rede em ${secao.nome}`} aoFechar={fechar}>
+    <Dialogo aberto={aberto} titulo={`Nova sub-rede em ${dominio.nome}`} aoFechar={fechar}>
       <form className="formulario" onSubmit={enviar} noValidate>
         {erroGeral && <p className="alerta" role="alert">{erroGeral}</p>}
 

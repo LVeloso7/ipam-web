@@ -8,7 +8,7 @@ import { PaginaBusca } from './paginas/PaginaBusca'
 import { Layout } from './components/Layout'
 import { PaginaNaoEncontrada } from './paginas/PaginaNaoEncontrada'
 import { PaginaPainel } from './paginas/PaginaPainel'
-import { PaginaSecao } from './paginas/PaginaSecao'
+import { PaginaDominio } from './paginas/PaginaDominio'
 import { PaginaSubRede } from './paginas/PaginaSubRede'
 import { ProvedorSessao } from './sessao'
 
@@ -19,7 +19,7 @@ const router = createBrowserRouter([
     children: [
       { path: 'busca', element: <PaginaBusca /> },
       { index: true, element: <PaginaPainel /> },
-      { path: 'secoes/:secaoId', element: <PaginaSecao /> },
+      { path: 'dominios/:dominioId', element: <PaginaDominio /> },
       { path: 'sub-redes/:subRedeId', element: <PaginaSubRede /> },
       { path: '*', element: <PaginaNaoEncontrada /> },
     ],

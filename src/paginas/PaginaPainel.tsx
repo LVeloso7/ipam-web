@@ -10,7 +10,7 @@ export function PaginaPainel() {
 
   const numeros = resumo.dados
     ? [
-        { rotulo: 'Seções', valor: resumo.dados.secoes },
+        { rotulo: 'Seções', valor: resumo.dados.dominios },
         { rotulo: 'Sub-redes', valor: resumo.dados.subRedes },
         { rotulo: 'VLANs', valor: resumo.dados.vlans },
         { rotulo: 'Endereços IP', valor: resumo.dados.enderecosIp },
@@ -64,7 +64,7 @@ export function PaginaPainel() {
                       </Link>
                     </td>
                     <td>
-                      <Link to={`/secoes/${s.secaoId}`}>{s.secaoNome}</Link>
+                      <Link to={`/dominios/${s.dominioId}`}>{s.dominioNome}</Link>
                     </td>
                     <td>{s.descricao ?? '—'}</td>
                     <td><BarraOcupacao ocupacao={s.ocupacao} detalhada /></td>
