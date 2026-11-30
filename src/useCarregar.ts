@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { mensagemDeErro } from './api/cliente'
 
 interface Estado<T> {
@@ -8,12 +8,25 @@ interface Estado<T> {
 }
 
 // Busca dados quando as dependências mudam, ignorando respostas de buscas anteriores.
-export function useCarregar<T>(carregar: () => Promise<T>, dependencias: unknown[]): Estado<T> {
+// "recarregar" busca de novo mantendo os dados atuais na tela até os novos chegarem.
+export function useCarregar<T>(carregar: () => Promise<T>, dependencias: unknown[]) {
   const [estado, setEstado] = useState<Estado<T>>({ dados: null, carregando: true, erro: null })
+  const [versao, setVersao] = useState(0)
+  const ultimaChave = useRef<string | null>(null)
 
   useEffect(() => {
+    // Dependências novas (outra seção, outra sub-rede): descarta os dados antigos.
+    // Mesmas dependências (recarga): mantém os dados até os novos chegarem.
+    const chave = JSON.stringify(dependencias)
+    const mudou = chave !== ultimaChave.current
+    ultimaChave.current = chave
+
     let cancelado = false
-    setEstado((anterior) => ({ ...anterior, carregando: true, erro: null }))
+    setEstado((anterior) => ({
+      dados: mudou ? null : anterior.dados,
+      carregando: true,
+      erro: null,
+    }))
 
     carregar()
       .then((dados) => {
@@ -26,9 +39,10 @@ export function useCarregar<T>(carregar: () => Promise<T>, dependencias: unknown
     return () => {
       cancelado = true
     }
-    // As dependências são definidas por quem chama o hook.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, dependencias)
+  }, [...dependencias, versao])
 
-  return estado
+  const recarregar = useCallback(() => setVersao((v) => v + 1), [])
+
+  return { ...estado, recarregar }
 }

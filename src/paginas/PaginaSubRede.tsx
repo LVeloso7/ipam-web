@@ -16,6 +16,11 @@ export function PaginaSubRede() {
   const subRede = useCarregar(() => api.buscarSubRede(id), [id])
   const ips = useCarregar(() => api.listarIpsDaSubRede(id), [id])
   const filhas = useCarregar(() => api.listarFilhas(id), [id])
+  const paiId = subRede.dados?.paiId ?? null
+  const pai = useCarregar(
+    () => (paiId !== null ? api.buscarSubRede(paiId) : Promise.resolve(null)),
+    [paiId],
+  )
 
   const [proximo, setProximo] = useState<ProximoIp | null>(null)
   const [erroProximo, setErroProximo] = useState<string | null>(null)
@@ -46,6 +51,10 @@ export function PaginaSubRede() {
 
   const s = subRede.dados
   const proximoDestaSubRede = proximo?.subRedeId === id ? proximo : null
+  const enderecosEmFilhas = (filhas.dados ?? []).reduce(
+    (soma, filha) => soma + BigInt(filha.ocupacao.total),
+    0n,
+  )
 
   return (
     <section>
@@ -86,10 +95,16 @@ export function PaginaSubRede() {
       <div className="bloco">
         <h2 className="bloco__titulo">Ocupação</h2>
         <BarraOcupacao ocupacao={s.ocupacao} detalhada />
+        {enderecosEmFilhas > 0n && (
+          <p className="nota">
+            Inclui {enderecosEmFilhas.toLocaleString('pt-BR')} endereços alocados às
+            sub-redes contidas.
+          </p>
+        )}
       </div>
 
       <div className="bloco">
-         <div className="proximo-livre">
+        <div className="proximo-livre">
           <button type="button" className="botao" onClick={sugerirProximo}>
             <LocateFixed size={16} aria-hidden="true" />
             Sugerir próximo IP livre
@@ -180,6 +195,14 @@ export function PaginaSubRede() {
                     </td>
                   </tr>
                 ))}
+                {s.paiId !== null && (
+                  <>
+                    <span aria-hidden="true">/</span>
+                    <Link to={`/sub-redes/${s.paiId}`}>
+                      {pai.dados ? <Cidr cidr={pai.dados.cidr} /> : 'Sub-rede superior'}
+                    </Link>
+                  </>
+                )}
               </tbody>
             </table>
           </div>

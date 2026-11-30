@@ -1,10 +1,12 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
+import { Plus } from 'lucide-react'
 import { api } from '../api/cliente'
 import { achatar, montarArvore } from '../arvore'
 import { BarraOcupacao } from '../components/BarraOcupacao'
 import { Cidr } from '../components/Cidr'
 import { ConectorArvore } from '../components/ConectorArvore'
+import { DialogoNovaSubRede } from '../components/DialogoNovaSubRede'
 import { EsqueletoTabela, EsqueletoTitulo } from '../components/Esqueleto'
 import { useCarregar } from '../useCarregar'
 
@@ -12,20 +14,19 @@ export function PaginaSecao() {
   const { secaoId } = useParams()
   const id = Number(secaoId)
 
-  // Hooks sempre antes de qualquer return.
   const secao = useCarregar(() => api.buscarSecao(id), [id])
   const subRedes = useCarregar(() => api.listarSubRedesDaSecao(id), [id])
+  const [novaSubRedeAberta, setNovaSubRedeAberta] = useState(false)
 
   const linhas = useMemo(
     () => (subRedes.dados ? achatar(montarArvore(subRedes.dados)) : []),
     [subRedes.dados],
   )
+  const variasVrfs = new Set(subRedes.dados?.map((s) => s.vrfId)).size > 1
+  const vrfSugeridaId = subRedes.dados?.[0]?.vrfId ?? null
 
-  if (secao.erro) {
-    return <p className="alerta" role="alert">{secao.erro}</p>
-  }
-
-  if (secao.carregando || subRedes.carregando) {
+  if (secao.erro) return <p className="alerta" role="alert">{secao.erro}</p>
+  if (!secao.dados || (subRedes.carregando && !subRedes.dados)) {
     return (
       <>
         <EsqueletoTitulo />
@@ -36,14 +37,22 @@ export function PaginaSecao() {
 
   return (
     <section>
-      <h1 className="titulo">{secao.dados?.nome}</h1>
-      {secao.dados?.descricao && <p className="subtitulo">{secao.dados.descricao}</p>}
+      <div className="cabecalho-pagina">
+        <div>
+          <h1 className="titulo">{secao.dados.nome}</h1>
+          {secao.dados.descricao && <p className="subtitulo">{secao.dados.descricao}</p>}
+        </div>
+        <button type="button" className="botao" onClick={() => setNovaSubRedeAberta(true)}>
+          <Plus size={16} aria-hidden="true" />
+          Nova sub-rede
+        </button>
+      </div>
 
       {subRedes.erro && <p className="alerta" role="alert">{subRedes.erro}</p>}
 
       {linhas.length === 0 ? (
         <p className="vazio">
-          Nenhuma sub-rede cadastrada nesta seção. Cadastre a primeira para começar a montar a hierarquia.
+          Nenhuma sub-rede nesta seção. Use "Nova sub-rede" para cadastrar a primeira.
         </p>
       ) : (
         <div className="tabela-rolagem">
@@ -53,7 +62,7 @@ export function PaginaSecao() {
                 <th scope="col">Sub-rede</th>
                 <th scope="col">Descrição</th>
                 <th scope="col">VLAN</th>
-                <th scope="col">VRF</th>
+                {variasVrfs && <th scope="col">VRF</th>}
                 <th scope="col">Ocupação</th>
               </tr>
             </thead>
@@ -81,7 +90,7 @@ export function PaginaSecao() {
                       '—'
                     )}
                   </td>
-                  <td>{subRede.vrfNome}</td>
+                  {variasVrfs && <td>{subRede.vrfNome}</td>}
                   <td>
                     <BarraOcupacao ocupacao={subRede.ocupacao} />
                   </td>
@@ -91,6 +100,17 @@ export function PaginaSecao() {
           </table>
         </div>
       )}
+
+      <DialogoNovaSubRede
+        aberto={novaSubRedeAberta}
+        secao={secao.dados}
+        vrfSugeridaId={vrfSugeridaId}
+        aoFechar={() => setNovaSubRedeAberta(false)}
+        aoCriar={() => {
+          setNovaSubRedeAberta(false)
+          subRedes.recarregar()
+        }}
+      />
     </section>
   )
 }

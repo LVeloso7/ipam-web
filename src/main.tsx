@@ -10,6 +10,7 @@ import { PaginaNaoEncontrada } from './paginas/PaginaNaoEncontrada'
 import { PaginaPainel } from './paginas/PaginaPainel'
 import { PaginaSecao } from './paginas/PaginaSecao'
 import { PaginaSubRede } from './paginas/PaginaSubRede'
+import { ProvedorSessao } from './sessao'
 
 const router = createBrowserRouter([
   {
@@ -30,6 +31,8 @@ if (!raiz) throw new Error('Elemento #root não encontrado no index.html')
 
 createRoot(raiz).render(
   <StrictMode>
-    <RouterProvider router={router} />
+    <ProvedorSessao>
+      <RouterProvider router={router} />
+    </ProvedorSessao>
   </StrictMode>,
 )

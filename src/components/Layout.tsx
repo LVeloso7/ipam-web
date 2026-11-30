@@ -1,9 +1,11 @@
 import { type FormEvent, useMemo, useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router'
-import { LayoutDashboard, Moon, Network, Search, Sun } from 'lucide-react'
+import { LayoutDashboard, Moon, Network, Plus, Search, Sun, LogOut, UserRound } from 'lucide-react'
+import { useSessao } from '../sessao'
 import { api } from '../api/cliente'
 import { useCarregar } from '../useCarregar'
 import { useTema } from '../useTema'
+import { DialogoNovaSecao } from './DialogoNovaSecao'
 
 export function Layout() {
   const secoes = useCarregar(() => api.listarSecoes(), [])
@@ -11,6 +13,9 @@ export function Layout() {
   const navegar = useNavigate()
   const [filtro, setFiltro] = useState('')
   const [termo, setTermo] = useState('')
+  const [novaSecaoAberta, setNovaSecaoAberta] = useState(false)
+  const { usuario, sair } = useSessao()
+
 
   const visiveis = useMemo(() => {
     const busca = filtro.trim().toLocaleLowerCase('pt-BR')
@@ -59,6 +64,19 @@ export function Layout() {
             ? <Moon size={18} aria-hidden="true" />
             : <Sun size={18} aria-hidden="true" />}
         </button>
+        <span className="topo__usuario">
+          <UserRound size={16} aria-hidden="true" />
+          {usuario}
+        </span>
+        <button
+          type="button"
+          className="tema-alternar"
+          onClick={sair}
+          aria-label="Sair"
+          title="Sair"
+        >
+          <LogOut size={18} aria-hidden="true" />
+        </button>
       </header>
 
       <aside className="lateral">
@@ -72,18 +90,32 @@ export function Layout() {
           Visão geral
         </NavLink>
 
-        <label className="filtro">
+        <div className="lateral__cabecalho">
           <span className="lateral__titulo">
             <Network size={16} aria-hidden="true" />
             Seções
           </span>
+          <button
+            type="button"
+            className="botao-icone"
+            onClick={() => setNovaSecaoAberta(true)}
+            aria-label="Criar nova seção"
+            title="Criar nova seção"
+          >
+            <Plus size={18} aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="filtro">
+          <label htmlFor="filtro-secoes" className="visualmente-oculto">Filtrar seções por nome</label>
           <input
+            id="filtro-secoes"
             type="search"
             value={filtro}
             onChange={(evento) => setFiltro(evento.target.value)}
             placeholder="Filtrar por nome"
           />
-        </label>
+        </div>
 
         {secoes.erro && <p className="alerta" role="alert">{secoes.erro}</p>}
 
@@ -106,6 +138,16 @@ export function Layout() {
       <main className="painel">
         <Outlet />
       </main>
+
+      <DialogoNovaSecao
+        aberto={novaSecaoAberta}
+        aoFechar={() => setNovaSecaoAberta(false)}
+        aoCriar={(secao) => {
+          setNovaSecaoAberta(false)
+          secoes.recarregar()
+          navegar(`/secoes/${secao.id}`)
+        }}
+      />
     </div>
   )
 }

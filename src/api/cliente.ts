@@ -1,5 +1,5 @@
 import type {
-  EnderecoIp, ProblemDetail, ProximoIp, Resumo, Secao, SubRede, Vrf, ResultadoBusca,
+  EnderecoIp, ProblemDetail, ProximoIp, Resumo, Secao, SubRede, Vrf, ResultadoBusca, NovaSecao, NovaSubRede, Vlan, Usuario,
 } from './tipos'
 
 export class ErroApi extends Error {
@@ -25,6 +25,11 @@ async function requisicao<T>(caminho: string, opcoes: RequestInit = {}): Promise
   })
 
   if (!resposta.ok) {
+    
+    // 401 fora do login significa sessão ausente ou expirada.
+    if (resposta.status === 401 && caminho !== '/auth/login') {
+      aoExpirarSessao?.()
+    }
     let problema: ProblemDetail
     try {
       problema = (await resposta.json()) as ProblemDetail
@@ -49,6 +54,7 @@ export const api = {
   listarVrfs: () => requisicao<Vrf[]>('/vrfs'),
 
   listarSecoes: () => requisicao<Secao[]>('/secoes'),
+
   buscarSecao: (id: number) => requisicao<Secao>(`/secoes/${id}`),
   listarSubRedesDaSecao: (secaoId: number) =>
     requisicao<SubRede[]>(`/secoes/${secaoId}/sub-redes`),
@@ -58,12 +64,39 @@ export const api = {
 
   listarIpsDaSubRede: (subRedeId: number) =>
     requisicao<EnderecoIp[]>(`/sub-redes/${subRedeId}/ips`),
+
   proximoIpLivre: (subRedeId: number) =>
     requisicao<ProximoIp>(`/sub-redes/${subRedeId}/ips/proximo-livre`),
-  listarFilhas: (id: number) => requisicao<SubRede[]>(`/sub-redes/${id}/filhas`), 
+  listarFilhas: (id: number) => requisicao<SubRede[]>(`/sub-redes/${id}/filhas`),
+
+  criarSecao: (dados: NovaSecao) =>
+    requisicao<Secao>('/secoes', { method: 'POST', body: JSON.stringify(dados) }),
+
+  listarVlansDaSecao: (secaoId: number) =>
+    requisicao<Vlan[]>(`/secoes/${secaoId}/vlans`),
+
+  criarSubRede: (vrfId: number, dados: NovaSubRede) =>
+    requisicao<SubRede>(`/vrfs/${vrfId}/sub-redes`, {
+      method: 'POST',
+      body: JSON.stringify(dados),
+    }),
+  entrar: (usuario: string, senha: string) =>
+    requisicao<Usuario>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ usuario, senha }),
+    }),
+  sessao: () => requisicao<Usuario>('/auth/sessao'),
+  sair: () => requisicao<void>('/auth/logout', { method: 'POST' }),
 }
 
 // Converte qualquer erro capturado numa mensagem para o usuário.
 export function mensagemDeErro(e: unknown): string {
   return e instanceof ErroApi ? e.message : 'Não foi possível conectar à API. Verifique se o backend está rodando.'
+}
+
+// Quem quiser ser avisado de que a sessão expirou registra uma função aqui.
+let aoExpirarSessao: (() => void) | null = null
+
+export function definirAoExpirarSessao(funcao: () => void) {
+  aoExpirarSessao = funcao
 }

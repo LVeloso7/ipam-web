@@ -85,3 +85,28 @@ export interface ResultadoBusca {
   subRedes: SubRede[]
   enderecos: EnderecoIp[]
 }
+
+export interface Vlan {
+  id: number
+  secaoId: number
+  numero: number
+  nome: string
+  descricao: string | null
+}
+
+export interface NovaSecao {
+  nome: string
+  descricao: string | null
+}
+
+export interface NovaSubRede {
+  secaoId: number
+  cidr: string
+  vlanId: number | null
+  unidade: string | null
+  descricao: string | null
+}
+
+export interface Usuario {
+  usuario: string
+}
