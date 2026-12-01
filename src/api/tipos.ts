@@ -86,10 +86,28 @@ export interface ResultadoBusca {
   enderecos: EnderecoIp[]
 }
 
+export type SituacaoVlan = 'PADRAO' | 'DIVERGENTE' | 'LOCAL'
+
 export interface Vlan {
   id: number
   dominioId: number
   numero: number
+  nome: string
+  descricao: string | null
+  situacao: SituacaoVlan
+  nomePadrao: string | null
+  quantidadeSubRedes: number
+}
+
+export interface VlanPadrao {
+  id: number
+  numero: number
+  nome: string
+  descricao: string | null
+}
+
+export interface DadosVlan {
+  numero: number | null
   nome: string
   descricao: string | null
 }

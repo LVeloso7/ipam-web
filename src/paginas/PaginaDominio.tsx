@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { Plus } from 'lucide-react'
 import { api } from '../api/cliente'
 import { achatar, montarArvore } from '../arvore'
+import { AbaVlans } from '../components/AbaVlans'
 import { BarraOcupacao } from '../components/BarraOcupacao'
 import { Cidr } from '../components/Cidr'
 import { ConectorArvore } from '../components/ConectorArvore'
@@ -13,6 +14,8 @@ import { useCarregar } from '../useCarregar'
 export function PaginaDominio() {
   const { dominioId } = useParams()
   const id = Number(dominioId)
+  const [parametros] = useSearchParams()
+  const aba = parametros.get('aba') === 'vlans' ? 'vlans' : 'sub-redes'
 
   const dominio = useCarregar(() => api.buscarDominio(id), [id])
   const subRedes = useCarregar(() => api.listarSubRedesDaDominio(id), [id])
@@ -26,7 +29,7 @@ export function PaginaDominio() {
   const vrfSugeridaId = subRedes.dados?.[0]?.vrfId ?? null
 
   if (dominio.erro) return <p className="alerta" role="alert">{dominio.erro}</p>
-  if (!dominio.dados || (subRedes.carregando && !subRedes.dados)) {
+  if (!dominio.dados) {
     return (
       <>
         <EsqueletoTitulo />
@@ -42,63 +45,90 @@ export function PaginaDominio() {
           <h1 className="titulo">{dominio.dados.nome}</h1>
           {dominio.dados.descricao && <p className="subtitulo">{dominio.dados.descricao}</p>}
         </div>
-        <button type="button" className="botao" onClick={() => setNovaSubRedeAberta(true)}>
-          <Plus size={16} aria-hidden="true" />
-          Nova sub-rede
-        </button>
+        {aba === 'sub-redes' && (
+          <button type="button" className="botao" onClick={() => setNovaSubRedeAberta(true)}>
+            <Plus size={16} aria-hidden="true" />
+            Nova sub-rede
+          </button>
+        )}
       </div>
 
-      {subRedes.erro && <p className="alerta" role="alert">{subRedes.erro}</p>}
+      <nav className="abas" aria-label="Conteúdo do domínio">
+        <Link
+          to="?aba=sub-redes"
+          className={aba === 'sub-redes' ? 'aba aba--ativa' : 'aba'}
+          aria-current={aba === 'sub-redes' ? 'page' : undefined}
+        >
+          Sub-redes
+        </Link>
+        <Link
+          to="?aba=vlans"
+          className={aba === 'vlans' ? 'aba aba--ativa' : 'aba'}
+          aria-current={aba === 'vlans' ? 'page' : undefined}
+        >
+          VLANs
+        </Link>
+      </nav>
 
-      {linhas.length === 0 ? (
-        <p className="vazio">
-          Nenhuma sub-rede nesta seção. Use "Nova sub-rede" para cadastrar a primeira.
-        </p>
+      {aba === 'vlans' ? (
+        <AbaVlans dominio={dominio.dados} />
       ) : (
-        <div className="tabela-rolagem">
-          <table className="tabela">
-            <thead>
-              <tr>
-                <th scope="col">Sub-rede</th>
-                <th scope="col">Descrição</th>
-                <th scope="col">VLAN</th>
-                {variasVrfs && <th scope="col">VRF</th>}
-                <th scope="col">Ocupação</th>
-              </tr>
-            </thead>
-            <tbody>
-              {linhas.map(({ subRede, nivel, ultima, continuacoes }) => (
-                <tr key={subRede.id}>
-                  <td className="celula-arvore">
-                    <ConectorArvore nivel={nivel} ultima={ultima} continuacoes={continuacoes} />
-                    <Link
-                      to={`/sub-redes/${subRede.id}`}
-                      className="cidr"
-                      style={{ paddingLeft: `${nivel * 1.25}rem` }}
-                    >
-                      <Cidr cidr={subRede.cidr} />
-                    </Link>
-                  </td>
-                  <td>{subRede.descricao ?? '—'}</td>
-                  <td>
-                    {subRede.vlanNumero !== null ? (
-                      <>
-                        <span className="vlan__numero">{subRede.vlanNumero}</span>{' '}
-                        <span className="vlan__nome">{subRede.vlanNome}</span>
-                      </>
-                    ) : (
-                      '—'
-                    )}
-                  </td>
-                  {variasVrfs && <td>{subRede.vrfNome}</td>}
-                  <td>
-                    <BarraOcupacao ocupacao={subRede.ocupacao} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <>
+          {subRedes.erro && <p className="alerta" role="alert">{subRedes.erro}</p>}
+
+          {subRedes.carregando && !subRedes.dados ? (
+            <EsqueletoTabela />
+          ) : linhas.length === 0 ? (
+            <p className="vazio">
+              Nenhuma sub-rede neste domínio. Use "Nova sub-rede" para cadastrar a primeira.
+            </p>
+          ) : (
+            <div className="tabela-rolagem">
+              <table className="tabela">
+                <thead>
+                  <tr>
+                    <th scope="col">Sub-rede</th>
+                    <th scope="col">Descrição</th>
+                    <th scope="col">VLAN</th>
+                    {variasVrfs && <th scope="col">VRF</th>}
+                    <th scope="col">Ocupação</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {linhas.map(({ subRede, nivel, ultima, continuacoes }) => (
+                    <tr key={subRede.id}>
+                      <td className="celula-arvore">
+                        <ConectorArvore nivel={nivel} ultima={ultima} continuacoes={continuacoes} />
+                        <Link
+                          to={`/sub-redes/${subRede.id}`}
+                          className="cidr"
+                          style={{ paddingLeft: `${nivel * 1.25}rem` }}
+                        >
+                          <Cidr cidr={subRede.cidr} />
+                        </Link>
+                      </td>
+                      <td>{subRede.descricao ?? '—'}</td>
+                      <td>
+                        {subRede.vlanNumero !== null ? (
+                          <>
+                            <span className="vlan__numero">{subRede.vlanNumero}</span>{' '}
+                            <span className="vlan__nome">{subRede.vlanNome}</span>
+                          </>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      {variasVrfs && <td>{subRede.vrfNome}</td>}
+                      <td>
+                        <BarraOcupacao ocupacao={subRede.ocupacao} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
       )}
 
       <DialogoNovaSubRede

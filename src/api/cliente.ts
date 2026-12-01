@@ -1,5 +1,5 @@
 import type {
-  EnderecoIp, ProblemDetail, ProximoIp, Resumo, Dominio, SubRede, Vrf, ResultadoBusca, NovoDominio, NovaSubRede, Vlan, Usuario,
+  EnderecoIp, ProblemDetail, ProximoIp, Resumo, Dominio, SubRede, Vrf, ResultadoBusca, NovoDominio, NovaSubRede, Vlan, Usuario, DadosVlan, VlanPadrao,
 } from './tipos'
 
 export class ErroApi extends Error {
@@ -25,7 +25,7 @@ async function requisicao<T>(caminho: string, opcoes: RequestInit = {}): Promise
   })
 
   if (!resposta.ok) {
-    
+
     // 401 fora do login significa sessão ausente ou expirada.
     if (resposta.status === 401 && caminho !== '/auth/login') {
       aoExpirarSessao?.()
@@ -72,7 +72,7 @@ export const api = {
   criarDominio: (dados: NovoDominio) =>
     requisicao<Dominio>('/dominios', { method: 'POST', body: JSON.stringify(dados) }),
 
-  listarVlansDaDominio: (dominioId: number) =>
+  listarVlansDoDominio: (dominioId: number) =>
     requisicao<Vlan[]>(`/dominios/${dominioId}/vlans`),
 
   criarSubRede: (vrfId: number, dados: NovaSubRede) =>
@@ -87,6 +87,24 @@ export const api = {
     }),
   sessao: () => requisicao<Usuario>('/auth/sessao'),
   sair: () => requisicao<void>('/auth/logout', { method: 'POST' }),
+
+  criarVlan: (dominioId: number, dados: DadosVlan) =>
+    requisicao<Vlan>(`/dominios/${dominioId}/vlans`, { method: 'POST', body: JSON.stringify(dados) }),
+  atualizarVlan: (id: number, dados: DadosVlan) =>
+    requisicao<Vlan>(`/vlans/${id}`, { method: 'PUT', body: JSON.stringify(dados) }),
+  excluirVlan: (id: number) =>
+    requisicao<void>(`/vlans/${id}`, { method: 'DELETE' }),
+  aplicarPadrao: (dominioId: number) =>
+    requisicao<{ vlansCriadas: number }>(`/dominios/${dominioId}/vlans/aplicar-padrao`, { method: 'POST' }),
+
+  listarVlansPadrao: () => requisicao<VlanPadrao[]>('/vlans-padrao'),
+  criarVlanPadrao: (dados: DadosVlan) =>
+    requisicao<VlanPadrao>('/vlans-padrao', { method: 'POST', body: JSON.stringify(dados) }),
+  atualizarVlanPadrao: (id: number, dados: DadosVlan) =>
+    requisicao<VlanPadrao>(`/vlans-padrao/${id}`, { method: 'PUT', body: JSON.stringify(dados) }),
+  excluirVlanPadrao: (id: number) =>
+    requisicao<void>(`/vlans-padrao/${id}`, { method: 'DELETE' }),
+
 }
 
 // Converte qualquer erro capturado numa mensagem para o usuário.

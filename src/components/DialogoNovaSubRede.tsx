@@ -22,7 +22,7 @@ export function DialogoNovaSubRede({ aberto, dominio, vrfSugeridaId, aoFechar, a
     [aberto],
   )
   const vlans = useCarregar(
-    () => (aberto ? api.listarVlansDaDominio(dominio.id) : Promise.resolve([])),
+    () => (aberto ? api.listarVlansDoDominio(dominio.id) : Promise.resolve([])),
     [aberto, dominio.id],
   )
 

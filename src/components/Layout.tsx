@@ -1,6 +1,6 @@
 import { type FormEvent, useMemo, useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router'
-import { LayoutDashboard, Moon, Network, Plus, Search, Sun, LogOut, UserRound } from 'lucide-react'
+import { LayoutDashboard, Moon, Network, Plus, Search, Sun, LogOut, UserRound, Layers } from 'lucide-react'
 import { useSessao } from '../sessao'
 import { api } from '../api/cliente'
 import { useCarregar } from '../useCarregar'
@@ -88,6 +88,15 @@ export function Layout() {
         >
           <LayoutDashboard size={16} aria-hidden="true" />
           Visão geral
+        </NavLink>
+        
+        <NavLink
+          to="/vlans-padrao"
+          className={({ isActive }) =>
+            isActive ? 'lateral__link lateral__link--ativo' : 'lateral__link'}
+        >
+          <Layers size={16} aria-hidden="true" />
+          VLANs padrão
         </NavLink>
 
         <div className="lateral__cabecalho">

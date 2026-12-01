@@ -4,6 +4,7 @@ import { createBrowserRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import '@fontsource-variable/ibm-plex-sans'
 import './index.css'
+import { PaginaVlansPadrao } from './paginas/PaginaVlansPadrao'
 import { PaginaBusca } from './paginas/PaginaBusca'
 import { Layout } from './components/Layout'
 import { PaginaNaoEncontrada } from './paginas/PaginaNaoEncontrada'
@@ -22,6 +23,7 @@ const router = createBrowserRouter([
       { path: 'dominios/:dominioId', element: <PaginaDominio /> },
       { path: 'sub-redes/:subRedeId', element: <PaginaSubRede /> },
       { path: '*', element: <PaginaNaoEncontrada /> },
+      { path: 'vlans-padrao', element: <PaginaVlansPadrao /> },
     ],
   },
 ])
