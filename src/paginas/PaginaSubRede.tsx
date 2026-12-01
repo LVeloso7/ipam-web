@@ -11,6 +11,7 @@ import { EsqueletoTabela, EsqueletoTitulo } from '../components/Esqueleto'
 import { SeloStatus } from '../components/SeloStatus'
 import { formatarData } from '../formatar'
 import { useCarregar } from '../useCarregar'
+import { MapaEnderecos } from '../components/MapaEnderecos'
 
 interface EstadoDialogoIp {
   aberto: boolean
@@ -265,6 +266,7 @@ export function PaginaSubRede() {
           </div>
         </div>
 
+
         {aviso && <p className="aviso" role="status">{aviso}</p>}
         {erroIps && <p className="alerta" role="alert">{erroIps}</p>}
         {ips.erro && <p className="alerta" role="alert">{ips.erro}</p>}
@@ -337,6 +339,21 @@ export function PaginaSubRede() {
           </div>
         )}
       </div>
+      <details className="bloco bloco--recolhivel" open>
+        <summary className="bloco__titulo">Mapa de endereços</summary>
+        {ips.dados && filhas.dados ? (
+          <MapaEnderecos
+            key={s.id}
+            subRede={s}
+            ips={ips.dados}
+            filhas={filhas.dados}
+            aoCadastrar={(endereco) => setDialogoIp({ aberto: true, ip: null, endereco })}
+            aoEditar={(ip) => setDialogoIp({ aberto: true, ip, endereco: null })}
+          />
+        ) : (
+          <EsqueletoTabela linhas={3} colunas={8} />
+        )}
+      </details>
 
       <DialogoIp
         aberto={dialogoIp.aberto}
