@@ -53,6 +53,8 @@ export interface EnderecoIp {
   criadoPor: string
   atualizadoEm: string | null
   atualizadoPor: string | null
+  gateway: boolean
+  responsavel: string | null
 }
 
 export interface ProximoIp {
@@ -127,4 +129,17 @@ export interface NovaSubRede {
 
 export interface Usuario {
   usuario: string
+}
+
+export interface DadosIp {
+  hostname: string | null
+  mac: string | null
+  status: StatusIp
+  gateway: boolean
+  responsavel: string | null
+  descricao: string | null
+}
+
+export interface NovoIp extends DadosIp {
+  endereco: string
 }

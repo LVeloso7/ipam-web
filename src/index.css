@@ -1184,3 +1184,78 @@ body,
   background: var(--critico);
   color: #ffffff;
 }
+
+/* ============================================================
+   Cabeçalho de bloco com ações e filtro
+   ============================================================ */
+
+.bloco__cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.bloco__cabecalho .bloco__titulo {
+  margin: 0;
+}
+
+.bloco__acoes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.filtro-tabela {
+  width: min(18rem, 100%);
+  padding: 0.45rem 0.625rem;
+  font: inherit;
+  font-size: var(--texto-p);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  background: var(--superficie);
+  color: var(--tinta);
+}
+
+/* ============================================================
+   Formulário de IP
+   ============================================================ */
+
+.campo__aviso {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--atencao);
+}
+
+.campo-marcacao {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--texto-p);
+  cursor: pointer;
+}
+
+.campo-marcacao input {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--acento);
+}
+
+.campo input[readonly] {
+  background: var(--superficie-2);
+  color: var(--tinta-suave);
+}
+
+/* ============================================================
+   Selo de gateway
+   ============================================================ */
+
+.selo--gateway {
+  margin-left: 0.5rem;
+  border: 1px solid var(--acento);
+  background: transparent;
+  color: var(--tinta);
+}

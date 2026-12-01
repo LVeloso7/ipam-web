@@ -1,13 +1,24 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
+import { Check, Copy, LocateFixed, Pencil, Plus, Trash2 } from 'lucide-react'
 import { api, mensagemDeErro } from '../api/cliente'
-import type { ProximoIp } from '../api/tipos'
+import type { EnderecoIp, ProximoIp } from '../api/tipos'
 import { BarraOcupacao } from '../components/BarraOcupacao'
 import { Cidr } from '../components/Cidr'
+import { DialogoConfirmacao } from '../components/DialogoConfirmacao'
+import { DialogoIp } from '../components/DialogoIp'
+import { EsqueletoTabela, EsqueletoTitulo } from '../components/Esqueleto'
 import { SeloStatus } from '../components/SeloStatus'
 import { formatarData } from '../formatar'
 import { useCarregar } from '../useCarregar'
-import { Check, Copy, LocateFixed } from 'lucide-react'
+
+interface EstadoDialogoIp {
+  aberto: boolean
+  ip: EnderecoIp | null
+  endereco: string | null
+}
+
+const DIALOGO_FECHADO: EstadoDialogoIp = { aberto: false, ip: null, endereco: null }
 
 export function PaginaSubRede() {
   const { subRedeId } = useParams()
@@ -16,6 +27,7 @@ export function PaginaSubRede() {
   const subRede = useCarregar(() => api.buscarSubRede(id), [id])
   const ips = useCarregar(() => api.listarIpsDaSubRede(id), [id])
   const filhas = useCarregar(() => api.listarFilhas(id), [id])
+
   const paiId = subRede.dados?.paiId ?? null
   const pai = useCarregar(
     () => (paiId !== null ? api.buscarSubRede(paiId) : Promise.resolve(null)),
@@ -25,6 +37,23 @@ export function PaginaSubRede() {
   const [proximo, setProximo] = useState<ProximoIp | null>(null)
   const [erroProximo, setErroProximo] = useState<string | null>(null)
   const [copiado, setCopiado] = useState(false)
+
+  const [filtro, setFiltro] = useState('')
+  const [dialogoIp, setDialogoIp] = useState<EstadoDialogoIp>(DIALOGO_FECHADO)
+  const [exclusao, setExclusao] = useState<EnderecoIp | null>(null)
+  const [aviso, setAviso] = useState<string | null>(null)
+  const [erroIps, setErroIps] = useState<string | null>(null)
+
+  const ipsFiltrados = useMemo(() => {
+    const lista = ips.dados ?? []
+    const termo = filtro.trim().toLowerCase()
+    if (!termo) return lista
+    return lista.filter((ip) =>
+      [ip.endereco, ip.hostname, ip.mac, ip.descricao, ip.responsavel]
+        .some((valor) => valor?.toLowerCase().includes(termo)))
+  }, [ips.dados, filtro])
+
+  const gateway = ips.dados?.find((ip) => ip.gateway) ?? null
 
   async function sugerirProximo() {
     setErroProximo(null)
@@ -46,8 +75,43 @@ export function PaginaSubRede() {
     }
   }
 
+  function aposSalvar(salvo: EnderecoIp, eraEdicao: boolean) {
+    setDialogoIp(DIALOGO_FECHADO)
+    setProximo(null)
+    setErroIps(null)
+    if (!eraEdicao && salvo.subRedeId !== id) {
+      setAviso(`O IP ${salvo.endereco} foi cadastrado na sub-rede ${salvo.subRedeCidr}, `
+        + 'a mais específica que o contém.')
+    } else {
+      setAviso(eraEdicao ? `O IP ${salvo.endereco} foi atualizado.` : `O IP ${salvo.endereco} foi cadastrado.`)
+    }
+    ips.recarregar()
+    subRede.recarregar()
+  }
+
+  async function excluirIp() {
+    if (!exclusao) return
+    try {
+      await api.excluirIp(exclusao.id)
+      setAviso(`O IP ${exclusao.endereco} foi excluído.`)
+      ips.recarregar()
+      subRede.recarregar()
+    } catch (e) {
+      setErroIps(mensagemDeErro(e))
+    } finally {
+      setExclusao(null)
+    }
+  }
+
   if (subRede.erro) return <p className="alerta" role="alert">{subRede.erro}</p>
-  if (subRede.carregando || !subRede.dados) return <p className="vazio">Carregando...</p>
+  if (!subRede.dados) {
+    return (
+      <>
+        <EsqueletoTitulo />
+        <EsqueletoTabela linhas={4} colunas={4} />
+      </>
+    )
+  }
 
   const s = subRede.dados
   const proximoDestaSubRede = proximo?.subRedeId === id ? proximo : null
@@ -63,7 +127,9 @@ export function PaginaSubRede() {
         {s.paiId !== null && (
           <>
             <span aria-hidden="true">/</span>
-            <Link to={`/sub-redes/${s.paiId}`}>Sub-rede superior</Link>
+            <Link to={`/sub-redes/${s.paiId}`}>
+              {pai.dados ? <Cidr cidr={pai.dados.cidr} /> : 'Sub-rede superior'}
+            </Link>
           </>
         )}
       </nav>
@@ -74,6 +140,10 @@ export function PaginaSubRede() {
       <p className="subtitulo">{s.descricao ?? 'Sem descrição'}</p>
 
       <dl className="atributos">
+        <div>
+          <dt>Gateway</dt>
+          <dd className="numerico">{gateway ? gateway.endereco : 'Não definido'}</dd>
+        </div>
         <div>
           <dt>VLAN</dt>
           <dd>{s.vlanNumero !== null ? `${s.vlanNumero} (${s.vlanNome})` : 'Não informada'}</dd>
@@ -97,15 +167,14 @@ export function PaginaSubRede() {
         <BarraOcupacao ocupacao={s.ocupacao} detalhada />
         {enderecosEmFilhas > 0n && (
           <p className="nota">
-            Inclui {enderecosEmFilhas.toLocaleString('pt-BR')} endereços alocados às
-            sub-redes contidas.
+            Inclui {enderecosEmFilhas.toLocaleString('pt-BR')} endereços alocados às sub-redes contidas.
           </p>
         )}
       </div>
 
       <div className="bloco">
         <div className="proximo-livre">
-          <button type="button" className="botao" onClick={sugerirProximo}>
+          <button type="button" className="botao botao--secundario" onClick={sugerirProximo}>
             <LocateFixed size={16} aria-hidden="true" />
             Sugerir próximo IP livre
           </button>
@@ -119,10 +188,16 @@ export function PaginaSubRede() {
                 className="botao botao--secundario"
                 onClick={() => copiar(proximoDestaSubRede.endereco)}
               >
-                {copiado
-                  ? <Check size={16} aria-hidden="true" />
-                  : <Copy size={16} aria-hidden="true" />}
+                {copiado ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
                 {copiado ? 'Copiado' : 'Copiar'}
+              </button>
+              <button
+                type="button"
+                className="botao"
+                onClick={() => setDialogoIp({ aberto: true, ip: null, endereco: proximoDestaSubRede.endereco })}
+              >
+                <Plus size={16} aria-hidden="true" />
+                Cadastrar este IP
               </button>
             </>
           )}
@@ -161,14 +236,50 @@ export function PaginaSubRede() {
       )}
 
       <div className="bloco">
-        <h2 className="bloco__titulo">
-          Endereços cadastrados {ips.dados && `(${ips.dados.length})`}
-        </h2>
+        <div className="bloco__cabecalho">
+          <h2 className="bloco__titulo">
+            Endereços cadastrados {ips.dados && `(${ips.dados.length})`}
+          </h2>
+          <div className="bloco__acoes">
+            {ips.dados && ips.dados.length > 0 && (
+              <>
+                <label htmlFor="filtro-ips" className="visualmente-oculto">Filtrar endereços</label>
+                <input
+                  id="filtro-ips"
+                  type="search"
+                  className="filtro-tabela"
+                  value={filtro}
+                  onChange={(e) => setFiltro(e.target.value)}
+                  placeholder="Filtrar por endereço, hostname, MAC..."
+                />
+              </>
+            )}
+            <button
+              type="button"
+              className="botao"
+              onClick={() => setDialogoIp({ aberto: true, ip: null, endereco: null })}
+            >
+              <Plus size={16} aria-hidden="true" />
+              Cadastrar IP
+            </button>
+          </div>
+        </div>
+
+        {aviso && <p className="aviso" role="status">{aviso}</p>}
+        {erroIps && <p className="alerta" role="alert">{erroIps}</p>}
         {ips.erro && <p className="alerta" role="alert">{ips.erro}</p>}
+
         {ips.dados && ips.dados.length === 0 && (
-          <p className="vazio">Nenhum endereço cadastrado diretamente nesta sub-rede.</p>
+          <p className="vazio">
+            Nenhum endereço cadastrado diretamente nesta sub-rede. Use "Cadastrar IP" para o primeiro.
+          </p>
         )}
-        {ips.dados && ips.dados.length > 0 && (
+
+        {ips.dados && ips.dados.length > 0 && ipsFiltrados.length === 0 && (
+          <p className="vazio">Nenhum endereço corresponde ao filtro "{filtro}".</p>
+        )}
+
+        {ipsFiltrados.length > 0 && (
           <div className="tabela-rolagem">
             <table className="tabela">
               <thead>
@@ -177,37 +288,77 @@ export function PaginaSubRede() {
                   <th scope="col">Hostname</th>
                   <th scope="col">MAC</th>
                   <th scope="col">Status</th>
+                  <th scope="col">Responsável</th>
                   <th scope="col">Descrição</th>
                   <th scope="col">Última alteração</th>
+                  <th scope="col"><span className="visualmente-oculto">Ações</span></th>
                 </tr>
               </thead>
               <tbody>
-                {ips.dados.map((ip) => (
+                {ipsFiltrados.map((ip) => (
                   <tr key={ip.id}>
-                    <td className="numerico">{ip.endereco}</td>
+                    <td className="numerico">
+                      {ip.endereco}
+                      {ip.gateway && <span className="selo selo--gateway">Gateway</span>}
+                    </td>
                     <td>{ip.hostname ?? '—'}</td>
                     <td className="numerico">{ip.mac ?? '—'}</td>
                     <td><SeloStatus status={ip.status} /></td>
+                    <td>{ip.responsavel ?? '—'}</td>
                     <td>{ip.descricao ?? '—'}</td>
                     <td>
                       {formatarData(ip.atualizadoEm ?? ip.criadoEm)} por{' '}
                       {ip.atualizadoPor ?? ip.criadoPor}
                     </td>
+                    <td className="celula-acoes">
+                      <button
+                        type="button"
+                        className="botao-icone"
+                        onClick={() => setDialogoIp({ aberto: true, ip, endereco: null })}
+                        aria-label={`Editar ${ip.endereco}`}
+                        title="Editar"
+                      >
+                        <Pencil size={16} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        className="botao-icone"
+                        onClick={() => setExclusao(ip)}
+                        aria-label={`Excluir ${ip.endereco}`}
+                        title="Excluir"
+                      >
+                        <Trash2 size={16} aria-hidden="true" />
+                      </button>
+                    </td>
                   </tr>
                 ))}
-                {s.paiId !== null && (
-                  <>
-                    <span aria-hidden="true">/</span>
-                    <Link to={`/sub-redes/${s.paiId}`}>
-                      {pai.dados ? <Cidr cidr={pai.dados.cidr} /> : 'Sub-rede superior'}
-                    </Link>
-                  </>
-                )}
               </tbody>
             </table>
           </div>
         )}
       </div>
+
+      <DialogoIp
+        aberto={dialogoIp.aberto}
+        subRede={s}
+        ip={dialogoIp.ip}
+        enderecoSugerido={dialogoIp.endereco}
+        aoFechar={() => setDialogoIp(DIALOGO_FECHADO)}
+        aoSalvar={(salvo) => aposSalvar(salvo, dialogoIp.ip !== null)}
+      />
+
+      <DialogoConfirmacao
+        aberto={exclusao !== null}
+        titulo="Excluir endereço IP"
+        mensagem={
+          exclusao
+            ? `O IP ${exclusao.endereco}${exclusao.hostname ? ` (${exclusao.hostname})` : ''} será excluído e o endereço ficará livre.`
+            : ''
+        }
+        rotuloConfirmar="Excluir IP"
+        aoConfirmar={excluirIp}
+        aoFechar={() => setExclusao(null)}
+      />
     </section>
   )
 }

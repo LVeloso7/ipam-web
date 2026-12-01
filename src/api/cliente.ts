@@ -1,5 +1,5 @@
 import type {
-  EnderecoIp, ProblemDetail, ProximoIp, Resumo, Dominio, SubRede, Vrf, ResultadoBusca, NovoDominio, NovaSubRede, Vlan, Usuario, DadosVlan, VlanPadrao,
+  EnderecoIp, ProblemDetail, ProximoIp, Resumo, Dominio, SubRede, Vrf, ResultadoBusca, NovoDominio, NovaSubRede, Vlan, Usuario, DadosVlan, VlanPadrao, DadosIp, NovoIp,
 } from './tipos'
 
 export class ErroApi extends Error {
@@ -90,20 +90,41 @@ export const api = {
 
   criarVlan: (dominioId: number, dados: DadosVlan) =>
     requisicao<Vlan>(`/dominios/${dominioId}/vlans`, { method: 'POST', body: JSON.stringify(dados) }),
+ 
   atualizarVlan: (id: number, dados: DadosVlan) =>
     requisicao<Vlan>(`/vlans/${id}`, { method: 'PUT', body: JSON.stringify(dados) }),
+ 
   excluirVlan: (id: number) =>
     requisicao<void>(`/vlans/${id}`, { method: 'DELETE' }),
+  
   aplicarPadrao: (dominioId: number) =>
     requisicao<{ vlansCriadas: number }>(`/dominios/${dominioId}/vlans/aplicar-padrao`, { method: 'POST' }),
 
   listarVlansPadrao: () => requisicao<VlanPadrao[]>('/vlans-padrao'),
+ 
   criarVlanPadrao: (dados: DadosVlan) =>
     requisicao<VlanPadrao>('/vlans-padrao', { method: 'POST', body: JSON.stringify(dados) }),
+  
   atualizarVlanPadrao: (id: number, dados: DadosVlan) =>
     requisicao<VlanPadrao>(`/vlans-padrao/${id}`, { method: 'PUT', body: JSON.stringify(dados) }),
+  
   excluirVlanPadrao: (id: number) =>
     requisicao<void>(`/vlans-padrao/${id}`, { method: 'DELETE' }),
+
+  criarIp: (vrfId: number, dados: NovoIp) =>
+    requisicao<EnderecoIp>(`/vrfs/${vrfId}/ips`, { method: 'POST', body: JSON.stringify(dados) }),
+  
+  atualizarIp: (id: number, dados: DadosIp) =>
+    requisicao<EnderecoIp>(`/ips/${id}`, { method: 'PUT', body: JSON.stringify(dados) }),
+  
+  excluirIp: (id: number) =>
+    requisicao<void>(`/ips/${id}`, { method: 'DELETE' }),
+  
+  mesmoHostname: (hostname: string, ignorarId?: number) => {
+    const parametros = new URLSearchParams({ hostname })
+    if (ignorarId !== undefined) parametros.set('ignorarId', String(ignorarId))
+    return requisicao<EnderecoIp[]>(`/ips/mesmo-hostname?${parametros}`)
+  },
 
 }
 
