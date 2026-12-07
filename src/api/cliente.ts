@@ -5,37 +5,93 @@ import type {
 export class ErroApi extends Error {
   readonly status: number
   readonly erros?: Record<string, string>
+  readonly codigo?: string
 
   constructor(problema: ProblemDetail) {
     super(problema.detail ?? problema.title)
     this.name = 'ErroApi'
     this.status = problema.status
     this.erros = problema.erros
+    this.codigo = problema.codigo
   }
 }
 
-async function requisicao<T>(caminho: string, opcoes: RequestInit = {}): Promise<T> {
-  const resposta = await fetch(`/api${caminho}`, {
-    ...opcoes,
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      ...opcoes.headers,
-    },
-  })
+// ---------------------------------------------------------------
+// Sessão expirada
+// ---------------------------------------------------------------
+
+let aoExpirarSessao: (() => void) | null = null
+
+export function definirAoExpirarSessao(funcao: () => void) {
+  aoExpirarSessao = funcao
+}
+
+// ---------------------------------------------------------------
+// Proteção contra CSRF
+// ---------------------------------------------------------------
+
+interface TokenCsrf {
+  cabecalho: string
+  token: string
+}
+
+// Guardado só em memória: some ao recarregar a página e nunca vai para o armazenamento do navegador.
+let tokenCsrf: TokenCsrf | null = null
+
+const METODOS_SEGUROS = new Set(['GET', 'HEAD', 'OPTIONS'])
+
+export async function carregarTokenCsrf(): Promise<void> {
+  const resposta = await fetch('/api/auth/csrf', { headers: { Accept: 'application/json' } })
+  tokenCsrf = resposta.ok ? ((await resposta.json()) as TokenCsrf) : null
+}
+
+export function descartarTokenCsrf() {
+  tokenCsrf = null
+}
+
+// ---------------------------------------------------------------
+// Requisição
+// ---------------------------------------------------------------
+
+async function requisicao<T>(caminho: string, opcoes: RequestInit = {}, repetida = false): Promise<T> {
+  const metodo = (opcoes.method ?? 'GET').toUpperCase()
+  const alteraDados = !METODOS_SEGUROS.has(metodo)
+
+  // Na primeira alteração da sessão, busca o token antes de enviar.
+  if (alteraDados && !tokenCsrf && caminho !== '/auth/login') {
+    await carregarTokenCsrf()
+  }
+
+  const cabecalhos: Record<string, string> = {
+    'Content-Type': 'application/json',
+    Accept: 'application/json',
+  }
+  if (alteraDados && tokenCsrf) {
+    cabecalhos[tokenCsrf.cabecalho] = tokenCsrf.token
+  }
+
+  const resposta = await fetch(`/api${caminho}`, { ...opcoes, headers: cabecalhos })
 
   if (!resposta.ok) {
-
     // 401 fora do login significa sessão ausente ou expirada.
     if (resposta.status === 401 && caminho !== '/auth/login') {
+      descartarTokenCsrf()
       aoExpirarSessao?.()
     }
+
     let problema: ProblemDetail
     try {
       problema = (await resposta.json()) as ProblemDetail
     } catch {
       problema = { status: resposta.status, title: resposta.statusText || 'Erro na requisição' }
     }
+
+    // Token ausente ou desatualizado: busca um novo e repete uma única vez.
+    if (resposta.status === 403 && problema.codigo === 'CSRF' && !repetida) {
+      await carregarTokenCsrf()
+      return requisicao<T>(caminho, opcoes, true)
+    }
+
     throw new ErroApi(problema)
   }
 
@@ -90,36 +146,36 @@ export const api = {
 
   criarVlan: (dominioId: number, dados: DadosVlan) =>
     requisicao<Vlan>(`/dominios/${dominioId}/vlans`, { method: 'POST', body: JSON.stringify(dados) }),
- 
+
   atualizarVlan: (id: number, dados: DadosVlan) =>
     requisicao<Vlan>(`/vlans/${id}`, { method: 'PUT', body: JSON.stringify(dados) }),
- 
+
   excluirVlan: (id: number) =>
     requisicao<void>(`/vlans/${id}`, { method: 'DELETE' }),
-  
+
   aplicarPadrao: (dominioId: number) =>
     requisicao<{ vlansCriadas: number }>(`/dominios/${dominioId}/vlans/aplicar-padrao`, { method: 'POST' }),
 
   listarVlansPadrao: () => requisicao<VlanPadrao[]>('/vlans-padrao'),
- 
+
   criarVlanPadrao: (dados: DadosVlan) =>
     requisicao<VlanPadrao>('/vlans-padrao', { method: 'POST', body: JSON.stringify(dados) }),
-  
+
   atualizarVlanPadrao: (id: number, dados: DadosVlan) =>
     requisicao<VlanPadrao>(`/vlans-padrao/${id}`, { method: 'PUT', body: JSON.stringify(dados) }),
-  
+
   excluirVlanPadrao: (id: number) =>
     requisicao<void>(`/vlans-padrao/${id}`, { method: 'DELETE' }),
 
   criarIp: (vrfId: number, dados: NovoIp) =>
     requisicao<EnderecoIp>(`/vrfs/${vrfId}/ips`, { method: 'POST', body: JSON.stringify(dados) }),
-  
+
   atualizarIp: (id: number, dados: DadosIp) =>
     requisicao<EnderecoIp>(`/ips/${id}`, { method: 'PUT', body: JSON.stringify(dados) }),
-  
+
   excluirIp: (id: number) =>
     requisicao<void>(`/ips/${id}`, { method: 'DELETE' }),
-  
+
   mesmoHostname: (hostname: string, ignorarId?: number) => {
     const parametros = new URLSearchParams({ hostname })
     if (ignorarId !== undefined) parametros.set('ignorarId', String(ignorarId))
@@ -131,11 +187,4 @@ export const api = {
 // Converte qualquer erro capturado numa mensagem para o usuário.
 export function mensagemDeErro(e: unknown): string {
   return e instanceof ErroApi ? e.message : 'Não foi possível conectar à API. Verifique se o backend está rodando.'
-}
-
-// Quem quiser ser avisado de que a sessão expirou registra uma função aqui.
-let aoExpirarSessao: (() => void) | null = null
-
-export function definirAoExpirarSessao(funcao: () => void) {
-  aoExpirarSessao = funcao
 }

@@ -6,6 +6,7 @@ import { DialogoConfirmacao } from '../components/DialogoConfirmacao'
 import { DialogoVlan } from '../components/DialogoVlan'
 import { EsqueletoTabela, EsqueletoTitulo } from '../components/Esqueleto'
 import { useCarregar } from '../useCarregar'
+import { useSessao } from '../sessao'
 
 interface Edicao {
   aberto: boolean
@@ -17,6 +18,7 @@ export function PaginaVlansPadrao() {
   const [edicao, setEdicao] = useState<Edicao>({ aberto: false, vlan: null })
   const [exclusao, setExclusao] = useState<VlanPadrao | null>(null)
   const [erro, setErro] = useState<string | null>(null)
+  const { podeAdministrar } = useSessao()
 
   async function excluir() {
     if (!exclusao) return
@@ -51,10 +53,12 @@ export function PaginaVlansPadrao() {
             existentes: as diferenças aparecem como divergências na aba de VLANs de cada domínio.
           </p>
         </div>
-        <button type="button" className="botao" onClick={() => setEdicao({ aberto: true, vlan: null })}>
-          <Plus size={16} aria-hidden="true" />
-          Nova VLAN padrão
-        </button>
+        {podeAdministrar && (
+          <button type="button" className="botao" onClick={() => setEdicao({ aberto: true, vlan: null })}>
+            <Plus size={16} aria-hidden="true" />
+            Nova VLAN padrão
+          </button>
+        )}
       </div>
 
       {catalogo.erro && <p className="alerta" role="alert">{catalogo.erro}</p>}
@@ -70,7 +74,7 @@ export function PaginaVlansPadrao() {
                 <th scope="col">Número</th>
                 <th scope="col">Nome</th>
                 <th scope="col">Descrição</th>
-                <th scope="col"><span className="visualmente-oculto">Ações</span></th>
+                {podeAdministrar && (<th scope="col"><span className="visualmente-oculto">Ações</span></th> )}
               </tr>
             </thead>
             <tbody>
@@ -79,6 +83,7 @@ export function PaginaVlansPadrao() {
                   <td className="numerico vlan__numero">{vlan.numero}</td>
                   <td>{vlan.nome}</td>
                   <td>{vlan.descricao ?? '—'}</td>
+                  {podeAdministrar && (
                   <td className="celula-acoes">
                     <button
                       type="button"
@@ -99,6 +104,7 @@ export function PaginaVlansPadrao() {
                       <Trash2 size={16} aria-hidden="true" />
                     </button>
                   </td>
+                  )}
                 </tr>
               ))}
             </tbody>

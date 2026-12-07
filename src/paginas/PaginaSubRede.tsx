@@ -12,6 +12,7 @@ import { SeloStatus } from '../components/SeloStatus'
 import { formatarData } from '../formatar'
 import { useCarregar } from '../useCarregar'
 import { MapaEnderecos } from '../components/MapaEnderecos'
+import { useSessao } from '../sessao'
 
 interface EstadoDialogoIp {
   aberto: boolean
@@ -22,6 +23,7 @@ interface EstadoDialogoIp {
 const DIALOGO_FECHADO: EstadoDialogoIp = { aberto: false, ip: null, endereco: null }
 
 export function PaginaSubRede() {
+  const { podeOperar } = useSessao()
   const { subRedeId } = useParams()
   const id = Number(subRedeId)
 
@@ -192,14 +194,16 @@ export function PaginaSubRede() {
                 {copiado ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
                 {copiado ? 'Copiado' : 'Copiar'}
               </button>
-              <button
-                type="button"
-                className="botao"
-                onClick={() => setDialogoIp({ aberto: true, ip: null, endereco: proximoDestaSubRede.endereco })}
-              >
-                <Plus size={16} aria-hidden="true" />
-                Cadastrar este IP
-              </button>
+              {podeOperar && (
+                <button
+                  type="button"
+                  className="botao"
+                  onClick={() => setDialogoIp({ aberto: true, ip: null, endereco: proximoDestaSubRede.endereco })}
+                >
+                  <Plus size={16} aria-hidden="true" />
+                  Cadastrar este IP
+                </button>
+              )}
             </>
           )}
         </div>
@@ -255,14 +259,16 @@ export function PaginaSubRede() {
                 />
               </>
             )}
-            <button
-              type="button"
-              className="botao"
-              onClick={() => setDialogoIp({ aberto: true, ip: null, endereco: null })}
-            >
-              <Plus size={16} aria-hidden="true" />
-              Cadastrar IP
-            </button>
+            {podeOperar && (
+              <button
+                type="button"
+                className="botao"
+                onClick={() => setDialogoIp({ aberto: true, ip: null, endereco: null })}
+              >
+                <Plus size={16} aria-hidden="true" />
+                Cadastrar IP
+              </button>
+            )}
           </div>
         </div>
 
@@ -273,7 +279,7 @@ export function PaginaSubRede() {
 
         {ips.dados && ips.dados.length === 0 && (
           <p className="vazio">
-            Nenhum endereço cadastrado diretamente nesta sub-rede. Use "Cadastrar IP" para o primeiro.
+            Nenhum endereço cadastrado diretamente nesta sub-rede. {podeOperar && 'Use "Cadastrar IP" para o primeiro.'}
           </p>
         )}
 
@@ -293,7 +299,7 @@ export function PaginaSubRede() {
                   <th scope="col">Responsável</th>
                   <th scope="col">Descrição</th>
                   <th scope="col">Última alteração</th>
-                  <th scope="col"><span className="visualmente-oculto">Ações</span></th>
+                  {podeOperar && (<th scope="col"><span className="visualmente-oculto">Ações</span></th>)}
                 </tr>
               </thead>
               <tbody>
@@ -312,26 +318,28 @@ export function PaginaSubRede() {
                       {formatarData(ip.atualizadoEm ?? ip.criadoEm)} por{' '}
                       {ip.atualizadoPor ?? ip.criadoPor}
                     </td>
-                    <td className="celula-acoes">
-                      <button
-                        type="button"
-                        className="botao-icone"
-                        onClick={() => setDialogoIp({ aberto: true, ip, endereco: null })}
-                        aria-label={`Editar ${ip.endereco}`}
-                        title="Editar"
-                      >
-                        <Pencil size={16} aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        className="botao-icone"
-                        onClick={() => setExclusao(ip)}
-                        aria-label={`Excluir ${ip.endereco}`}
-                        title="Excluir"
-                      >
-                        <Trash2 size={16} aria-hidden="true" />
-                      </button>
-                    </td>
+                    {podeOperar && (
+                      <td className="celula-acoes">
+                        <button
+                          type="button"
+                          className="botao-icone"
+                          onClick={() => setDialogoIp({ aberto: true, ip, endereco: null })}
+                          aria-label={`Editar ${ip.endereco}`}
+                          title="Editar"
+                        >
+                          <Pencil size={16} aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          className="botao-icone"
+                          onClick={() => setExclusao(ip)}
+                          aria-label={`Excluir ${ip.endereco}`}
+                          title="Excluir"
+                        >
+                          <Trash2 size={16} aria-hidden="true" />
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -347,6 +355,7 @@ export function PaginaSubRede() {
             subRede={s}
             ips={ips.dados}
             filhas={filhas.dados}
+            somenteLeitura={!podeOperar}
             aoCadastrar={(endereco) => setDialogoIp({ aberto: true, ip: null, endereco })}
             aoEditar={(ip) => setDialogoIp({ aberto: true, ip, endereco: null })}
           />

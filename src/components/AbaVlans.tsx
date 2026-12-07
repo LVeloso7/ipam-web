@@ -7,6 +7,7 @@ import { DialogoConfirmacao } from './DialogoConfirmacao'
 import { DialogoVlan } from './DialogoVlan'
 import { EsqueletoTabela } from './Esqueleto'
 import { SeloSituacao } from './SeloSituacao'
+import { useSessao } from '../sessao'
 
 interface Edicao {
   aberto: boolean
@@ -21,6 +22,7 @@ export function AbaVlans({ dominio }: { dominio: Dominio }) {
   const [exclusao, setExclusao] = useState<Vlan | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const [erro, setErro] = useState<string | null>(null)
+  const { podeOperar } = useSessao()
 
   const contagem = useMemo(() => {
     const totais: Record<SituacaoVlan, number> = { PADRAO: 0, DIVERGENTE: 0, LOCAL: 0 }
@@ -81,18 +83,20 @@ export function AbaVlans({ dominio }: { dominio: Dominio }) {
           {lista.length} VLANs: {contagem.PADRAO} padrão, {contagem.DIVERGENTE} divergentes,{' '}
           {contagem.LOCAL} locais
         </p>
-        <div className="barra-acoes__botoes">
-          {faltantes.length > 0 && (
-            <button type="button" className="botao botao--secundario" onClick={aplicarPadrao}>
-              <ListPlus size={16} aria-hidden="true" />
-              Aplicar padrão ({faltantes.length} faltando)
+        {podeOperar && (
+          <div className="barra-acoes__botoes">
+            {faltantes.length > 0 && (
+              <button type="button" className="botao botao--secundario" onClick={aplicarPadrao}>
+                <ListPlus size={16} aria-hidden="true" />
+                Aplicar padrão ({faltantes.length} faltando)
+              </button>
+            )}
+            <button type="button" className="botao" onClick={() => setEdicao({ aberto: true, vlan: null })}>
+              <Plus size={16} aria-hidden="true" />
+              Nova VLAN
             </button>
-          )}
-          <button type="button" className="botao" onClick={() => setEdicao({ aberto: true, vlan: null })}>
-            <Plus size={16} aria-hidden="true" />
-            Nova VLAN
-          </button>
-        </div>
+          </div>
+        )}
       </div>
 
       {aviso && <p className="aviso" role="status">{aviso}</p>}
@@ -112,7 +116,7 @@ export function AbaVlans({ dominio }: { dominio: Dominio }) {
                 <th scope="col">Situação</th>
                 <th scope="col">Descrição</th>
                 <th scope="col">Sub-redes</th>
-                <th scope="col"><span className="visualmente-oculto">Ações</span></th>
+                {podeOperar && <th scope="col"><span className="visualmente-oculto">Ações</span></th>}
               </tr>
             </thead>
             <tbody>
@@ -128,7 +132,8 @@ export function AbaVlans({ dominio }: { dominio: Dominio }) {
                   </td>
                   <td>{vlan.descricao ?? '—'}</td>
                   <td className="numerico">{vlan.quantidadeSubRedes}</td>
-                  <td className="celula-acoes">
+                  {podeOperar && (
+                    <td className="celula-acoes">
                     {vlan.situacao === 'DIVERGENTE' && (
                       <button
                         type="button"
@@ -160,6 +165,7 @@ export function AbaVlans({ dominio }: { dominio: Dominio }) {
                       <Trash2 size={16} aria-hidden="true" />
                     </button>
                   </td>
+                  )}
                 </tr>
               ))}
             </tbody>

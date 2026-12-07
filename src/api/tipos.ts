@@ -77,6 +77,7 @@ export interface ProblemDetail {
   detail?: string
   instance?: string
   erros?: Record<string, string>
+  codigo?: string
 }
 
 export type TipoBusca = 'IP' | 'CIDR' | 'PREFIXO' | 'TEXTO'
@@ -127,8 +128,11 @@ export interface NovaSubRede {
   descricao: string | null
 }
 
+export type Perfil = 'LEITURA' | 'OPERACAO' | 'ADMINISTRACAO'
+
 export interface Usuario {
   usuario: string
+  perfil: Perfil
 }
 
 export interface DadosIp {

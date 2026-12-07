@@ -11,6 +11,7 @@ interface Props {
   filhas: SubRede[]
   aoCadastrar: (endereco: string) => void
   aoEditar: (ip: EnderecoIp) => void
+  somenteLeitura?: boolean
 }
 
 type Item =
@@ -29,7 +30,7 @@ const PASSOS: Record<string, number> = {
   ArrowUp: -COLUNAS,
 }
 
-export function MapaEnderecos({ subRede, ips, filhas, aoCadastrar, aoEditar }: Props) {
+export function MapaEnderecos({ subRede, ips, filhas, somenteLeitura = false, aoCadastrar, aoEditar }: Props) {
   const faixa = useMemo(() => faixaIpv4(subRede.cidr), [subRede.cidr])
   const [focado, setFocado] = useState<number | null>(null)
   const grade = useRef<HTMLDivElement>(null)
@@ -99,10 +100,12 @@ export function MapaEnderecos({ subRede, ips, filhas, aoCadastrar, aoEditar }: P
   }, [faixa, ips, filhas, blocosVisiveis])
 
   // A única célula alcançável pelo Tab: a última focada, ou a primeira clicável.
+  // Em modo de leitura, só os links das sub-redes contidas recebem foco.
+  const ehFocavel = (item: Item) =>
+    item.tipo === 'filha' || (!somenteLeitura && item.tipo !== 'indisponivel')
+
   const primeiraFocavel =
-    itensPorBloco
-      .flatMap((bloco) => bloco.itens)
-      .find((item) => item.tipo !== 'indisponivel')?.numero ?? null
+    itensPorBloco.flatMap((bloco) => bloco.itens).find(ehFocavel)?.numero ?? null
   const paradaDoTab = focado ?? primeiraFocavel
 
   function navegarComSetas(evento: KeyboardEvent<HTMLDivElement>) {
@@ -177,9 +180,8 @@ export function MapaEnderecos({ subRede, ips, filhas, aoCadastrar, aoEditar }: P
                 ? { gridColumn: '1 / -1', gridRow: `span ${Math.min(linhasProporcionais, 2)}` }
                 : { gridColumn: `span ${item.tamanho}` }
             }
-            aria-label={`Sub-rede contida ${item.filha.cidr}${
-              item.filha.descricao ? `, ${item.filha.descricao}` : ''
-            }, endereços .${primeiro} a .${ultimo}, ${percentual}% ocupada`}
+            aria-label={`Sub-rede contida ${item.filha.cidr}${item.filha.descricao ? `, ${item.filha.descricao}` : ''
+              }, endereços .${primeiro} a .${ultimo}, ${percentual}% ocupada`}
             {...propriedadesFoco(item.numero)}
           >
             <span className="mapa__filha-linha">
@@ -202,16 +204,27 @@ export function MapaEnderecos({ subRede, ips, filhas, aoCadastrar, aoEditar }: P
 
       case 'ip': {
         const { ip } = item
-        const descricao = `${ip.endereco}, ${ip.hostname ?? 'sem hostname'}, ${ROTULOS_STATUS[ip.status]}${
-          ip.gateway ? ', gateway' : ''
-        }`
+        const descricao = `${ip.endereco}, ${ip.hostname ?? 'sem hostname'}, ${ROTULOS_STATUS[ip.status]}${ip.gateway ? ', gateway' : ''
+          }`
+        if (somenteLeitura) {
+          return (
+            <span
+              key={item.numero}
+              className={`mapa__celula mapa__celula--${ip.status.toLowerCase()}${ip.gateway ? ' mapa__celula--gateway' : ''
+                }`}
+              title={descricao}
+            >
+              {octeto}
+              <span className="visualmente-oculto">, {descricao}</span>
+            </span>
+          )
+        }
         return (
           <button
             key={item.numero}
             type="button"
-            className={`mapa__celula mapa__celula--${ip.status.toLowerCase()}${
-              ip.gateway ? ' mapa__celula--gateway' : ''
-            }`}
+            className={`mapa__celula mapa__celula--${ip.status.toLowerCase()}${ip.gateway ? ' mapa__celula--gateway' : ''
+              }`}
             onClick={() => aoEditar(ip)}
             title={descricao}
             aria-label={`${descricao}. Editar`}
@@ -223,6 +236,14 @@ export function MapaEnderecos({ subRede, ips, filhas, aoCadastrar, aoEditar }: P
       }
 
       case 'livre':
+        if (somenteLeitura) {
+          return (
+            <span key={item.numero} className="mapa__celula mapa__celula--livre" title={`${endereco}, livre`}>
+              {octeto}
+              <span className="visualmente-oculto">, livre</span>
+            </span>
+          )
+        }
         return (
           <button
             key={item.numero}
@@ -273,9 +294,8 @@ export function MapaEnderecos({ subRede, ips, filhas, aoCadastrar, aoEditar }: P
               <div
                 className="mapa__grade"
                 role="group"
-                aria-label={`Endereços de ${
-                  quantidadeBlocos > 1 ? `${numeroParaIp(bloco.inicio)}/24` : subRede.cidr
-                }`}
+                aria-label={`Endereços de ${quantidadeBlocos > 1 ? `${numeroParaIp(bloco.inicio)}/24` : subRede.cidr
+                  }`}
               >
                 {bloco.itens.map(renderizar)}
               </div>
@@ -285,8 +305,9 @@ export function MapaEnderecos({ subRede, ips, filhas, aoCadastrar, aoEditar }: P
       </div>
 
       <p className="mapa__instrucao">
-        Clique num endereço livre para cadastrá-lo. Pelo teclado, use Tab para entrar no mapa e as
-        setas para percorrê-lo.
+        {somenteLeitura
+          ? 'Passe o mouse sobre um endereço para ver os detalhes.'
+          : 'Clique num endereço livre para cadastrá-lo. Pelo teclado, use Tab para entrar no mapa e as setas para percorrê-lo.'}
       </p>
     </div>
   )

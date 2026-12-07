@@ -10,12 +10,15 @@ import { ConectorArvore } from '../components/ConectorArvore'
 import { DialogoNovaSubRede } from '../components/DialogoNovaSubRede'
 import { EsqueletoTabela, EsqueletoTitulo } from '../components/Esqueleto'
 import { useCarregar } from '../useCarregar'
+import { useSessao } from '../sessao'
 
 export function PaginaDominio() {
   const { dominioId } = useParams()
   const id = Number(dominioId)
   const [parametros] = useSearchParams()
   const aba = parametros.get('aba') === 'vlans' ? 'vlans' : 'sub-redes'
+
+  const { podeOperar } = useSessao()
 
   const dominio = useCarregar(() => api.buscarDominio(id), [id])
   const subRedes = useCarregar(() => api.listarSubRedesDaDominio(id), [id])
@@ -45,7 +48,7 @@ export function PaginaDominio() {
           <h1 className="titulo">{dominio.dados.nome}</h1>
           {dominio.dados.descricao && <p className="subtitulo">{dominio.dados.descricao}</p>}
         </div>
-        {aba === 'sub-redes' && (
+        {aba === 'sub-redes' &&  podeOperar && (
           <button type="button" className="botao" onClick={() => setNovaSubRedeAberta(true)}>
             <Plus size={16} aria-hidden="true" />
             Nova sub-rede

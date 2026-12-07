@@ -3,9 +3,10 @@ import { Eye, EyeOff, Moon, Sun } from 'lucide-react'
 import { api, ErroApi, mensagemDeErro } from '../api/cliente'
 import { Campo } from '../components/Campo'
 import { useTema } from '../useTema'
+import type { Usuario } from '../api/tipos'
 
 interface Props {
-  aoEntrar: (usuario: string) => void
+  aoEntrar: (usuario: Usuario) => void
 }
 
 export function PaginaLogin({ aoEntrar }: Props) {
@@ -22,7 +23,7 @@ export function PaginaLogin({ aoEntrar }: Props) {
     setEnviando(true)
     try {
       const resposta = await api.entrar(usuario.trim(), senha)
-      aoEntrar(resposta.usuario)
+      aoEntrar(resposta)
     } catch (e) {
       if (e instanceof ErroApi && e.status === 400) {
         setErro('Informe o usuário e a senha.')

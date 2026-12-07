@@ -1,10 +1,26 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from 'react'
-import { api, definirAoExpirarSessao } from './api/cliente'
+import { api, definirAoExpirarSessao, descartarTokenCsrf } from './api/cliente'
+import type { Perfil, Usuario } from './api/tipos'
 import { PaginaLogin } from './paginas/PaginaLogin'
 
 interface ContextoSessao {
   usuario: string
+  perfil: Perfil
+  podeOperar: boolean
+  podeAdministrar: boolean
   sair: () => Promise<void>
+}
+
+const NIVEL: Record<Perfil, number> = {
+  LEITURA: 1,
+  OPERACAO: 2,
+  ADMINISTRACAO: 3,
+}
+
+export const ROTULOS_PERFIL: Record<Perfil, string> = {
+  LEITURA: 'Leitura',
+  OPERACAO: 'Operação',
+  ADMINISTRACAO: 'Administração',
 }
 
 const Contexto = createContext<ContextoSessao | null>(null)
@@ -15,27 +31,42 @@ export function useSessao(): ContextoSessao {
   return contexto
 }
 
-// undefined = verificando; null = sem sessão; texto = usuário logado
+// undefined = verificando; null = sem sessão; objeto = usuário logado
 export function ProvedorSessao({ children }: { children: ReactNode }) {
-  const [usuario, setUsuario] = useState<string | null | undefined>(undefined)
+  const [usuario, setUsuario] = useState<Usuario | null | undefined>(undefined)
 
   useEffect(() => {
     definirAoExpirarSessao(() => setUsuario(null))
     api.sessao()
-      .then((resposta) => setUsuario(resposta.usuario))
+      .then(setUsuario)
       .catch(() => setUsuario(null))
+  }, [])
+
+  const entrar = useCallback((logado: Usuario) => {
+    // A sessão mudou: um token antigo, se houver, não vale mais.
+    descartarTokenCsrf()
+    setUsuario(logado)
   }, [])
 
   const sair = useCallback(async () => {
     try {
       await api.sair()
     } finally {
+      descartarTokenCsrf()
       setUsuario(null)
     }
   }, [])
 
   if (usuario === undefined) return null
-  if (usuario === null) return <PaginaLogin aoEntrar={setUsuario} />
+  if (usuario === null) return <PaginaLogin aoEntrar={entrar} />
 
-  return <Contexto.Provider value={{ usuario, sair }}>{children}</Contexto.Provider>
+  const valor: ContextoSessao = {
+    usuario: usuario.usuario,
+    perfil: usuario.perfil,
+    podeOperar: NIVEL[usuario.perfil] >= NIVEL.OPERACAO,
+    podeAdministrar: NIVEL[usuario.perfil] >= NIVEL.ADMINISTRACAO,
+    sair,
+  }
+
+  return <Contexto.Provider value={valor}>{children}</Contexto.Provider>
 }

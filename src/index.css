@@ -1473,3 +1473,12 @@ button.mapa__celula:not(.mapa__celula--livre):hover {
 .bloco--recolhivel summary::marker {
   color: var(--tinta-suave);
 }
+
+.topo__perfil {
+  margin-left: 0.25rem;
+  padding: 0.0625rem 0.5rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  opacity: 0.8;
+}

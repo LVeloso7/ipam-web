@@ -1,7 +1,7 @@
 import { type FormEvent, useMemo, useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router'
 import { LayoutDashboard, Moon, Network, Plus, Search, Sun, LogOut, UserRound, Layers } from 'lucide-react'
-import { useSessao } from '../sessao'
+import { ROTULOS_PERFIL, useSessao } from '../sessao'
 import { api } from '../api/cliente'
 import { useCarregar } from '../useCarregar'
 import { useTema } from '../useTema'
@@ -14,7 +14,7 @@ export function Layout() {
   const [filtro, setFiltro] = useState('')
   const [termo, setTermo] = useState('')
   const [novoDominioAberto, setNovoDominioAberto] = useState(false)
-  const { usuario, sair } = useSessao()
+  const { usuario, perfil, podeAdministrar, sair } = useSessao()
 
 
   const visiveis = useMemo(() => {
@@ -67,6 +67,7 @@ export function Layout() {
         <span className="topo__usuario">
           <UserRound size={16} aria-hidden="true" />
           {usuario}
+          <span className="topo__perfil">{ROTULOS_PERFIL[perfil]}</span>
         </span>
         <button
           type="button"
@@ -89,7 +90,7 @@ export function Layout() {
           <LayoutDashboard size={16} aria-hidden="true" />
           Visão geral
         </NavLink>
-        
+
         <NavLink
           to="/vlans-padrao"
           className={({ isActive }) =>
@@ -104,15 +105,17 @@ export function Layout() {
             <Network size={16} aria-hidden="true" />
             Seções
           </span>
-          <button
-            type="button"
-            className="botao-icone"
-            onClick={() => setNovoDominioAberto(true)}
-            aria-label="Criar nova seção"
-            title="Criar nova seção"
-          >
-            <Plus size={18} aria-hidden="true" />
-          </button>
+          {podeAdministrar && (
+            <button
+              type="button"
+              className="botao-icone"
+              onClick={() => setNovoDominioAberto(true)}
+              aria-label="Criar novo domínio"
+              title="Criar novo domínio"
+            >
+              <Plus size={18} aria-hidden="true" />
+            </button>
+          )}
         </div>
 
         <div className="filtro">
