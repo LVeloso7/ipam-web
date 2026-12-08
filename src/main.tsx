@@ -12,6 +12,7 @@ import { PaginaPainel } from './paginas/PaginaPainel'
 import { PaginaDominio } from './paginas/PaginaDominio'
 import { PaginaSubRede } from './paginas/PaginaSubRede'
 import { ProvedorSessao } from './sessao'
+import { PaginaUsuarios } from './paginas/PaginaUsuarios'
 
 const router = createBrowserRouter([
   {
@@ -24,6 +25,7 @@ const router = createBrowserRouter([
       { path: 'sub-redes/:subRedeId', element: <PaginaSubRede /> },
       { path: '*', element: <PaginaNaoEncontrada /> },
       { path: 'vlans-padrao', element: <PaginaVlansPadrao /> },
+      { path: 'usuarios', element: <PaginaUsuarios /> },
     ],
   },
 ])

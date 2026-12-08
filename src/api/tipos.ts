@@ -147,3 +147,30 @@ export interface DadosIp {
 export interface NovoIp extends DadosIp {
   endereco: string
 }
+
+export interface UsuarioIpam {
+  id: number
+  login: string
+  perfil: Perfil
+  ativo: boolean
+  criadoEm: string
+  ultimoAcesso: string | null
+}
+
+export type AcaoAuditoria =
+  | 'REGISTRO'
+  | 'PROMOCAO_INICIAL'
+  | 'ALTERACAO_PERFIL'
+  | 'DESATIVACAO'
+  | 'REATIVACAO'
+
+export interface RegistroAuditoria {
+  id: number
+  ocorridoEm: string
+  autor: string
+  usuarioAlvo: string
+  acao: AcaoAuditoria
+  valorAnterior: string | null
+  valorNovo: string | null
+  motivo: string | null
+}

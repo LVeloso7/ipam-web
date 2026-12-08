@@ -105,7 +105,7 @@ export function PaginaLogin({ aoEntrar }: Props) {
         </form>
       </main>
 
-      <p className="login__rodape">Acesso restrito à equipe de TI.</p>
+      <p className="login__rodape">Acesso restrito à TI.</p>
     </div>
   )
 }

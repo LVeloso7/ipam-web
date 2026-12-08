@@ -1,5 +1,5 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from 'react'
-import { api, definirAoExpirarSessao, descartarTokenCsrf } from './api/cliente'
+import { api, definirAoExpirarSessao, descartarTokenCsrf, definirAoNegarPerfil } from './api/cliente'
 import type { Perfil, Usuario } from './api/tipos'
 import { PaginaLogin } from './paginas/PaginaLogin'
 
@@ -37,10 +37,26 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     definirAoExpirarSessao(() => setUsuario(null))
+    definirAoNegarPerfil(() => {
+      api.sessao().then(setUsuario).catch(() => setUsuario(null))
+    })
     api.sessao()
       .then(setUsuario)
       .catch(() => setUsuario(null))
   }, [])
+
+  // Ao voltar para a aba do navegador, confere se o perfil mudou.
+  const logado = Boolean(usuario)
+  useEffect(() => {
+    if (!logado) return
+    const atualizar = () => {
+      api.sessao().then(setUsuario).catch(() => {
+        // Um 401 já leva à tela de login pelo aviso de sessão expirada.
+      })
+    }
+    window.addEventListener('focus', atualizar)
+    return () => window.removeEventListener('focus', atualizar)
+  }, [logado])
 
   const entrar = useCallback((logado: Usuario) => {
     // A sessão mudou: um token antigo, se houver, não vale mais.

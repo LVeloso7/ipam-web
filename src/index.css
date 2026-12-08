@@ -1482,3 +1482,39 @@ button.mapa__celula:not(.mapa__celula--livre):hover {
   font-size: 0.75rem;
   opacity: 0.8;
 }
+
+/* ============================================================
+   Gestão de usuários
+   ============================================================ */
+
+.selo--perfil {
+  border: 1px solid var(--linha-arvore);
+  background: transparent;
+  color: var(--tinta);
+}
+
+.selo--ativo {
+  background: var(--selo-uso-fundo);
+  color: var(--selo-uso-texto);
+}
+
+.selo--inativo {
+  background: var(--selo-dhcp-fundo);
+  color: var(--tinta-suave);
+}
+
+.selo--voce {
+  margin-left: 0.5rem;
+  border: 1px solid var(--acento);
+  background: transparent;
+  color: var(--tinta);
+}
+
+.linha--inativa td {
+  color: var(--tinta-suave);
+}
+
+.nota-acoes {
+  font-size: 0.8125rem;
+  color: var(--tinta-suave);
+}

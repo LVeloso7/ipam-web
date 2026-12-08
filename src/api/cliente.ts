@@ -1,5 +1,6 @@
 import type {
-  EnderecoIp, ProblemDetail, ProximoIp, Resumo, Dominio, SubRede, Vrf, ResultadoBusca, NovoDominio, NovaSubRede, Vlan, Usuario, DadosVlan, VlanPadrao, DadosIp, NovoIp,
+  EnderecoIp, ProblemDetail, ProximoIp, Resumo, Dominio, SubRede, Vrf, ResultadoBusca, NovoDominio, NovaSubRede, Vlan, 
+  Usuario, DadosVlan, VlanPadrao, DadosIp, NovoIp, RegistroAuditoria, UsuarioIpam, Perfil,
 } from './tipos'
 
 export class ErroApi extends Error {
@@ -24,6 +25,13 @@ let aoExpirarSessao: (() => void) | null = null
 
 export function definirAoExpirarSessao(funcao: () => void) {
   aoExpirarSessao = funcao
+}
+
+// Quem quiser ser avisado de que o perfil foi recusado (talvez alterado durante a sessão).
+let aoNegarPerfil: (() => void) | null = null
+
+export function definirAoNegarPerfil(funcao: () => void) {
+  aoNegarPerfil = funcao
 }
 
 // ---------------------------------------------------------------
@@ -181,6 +189,24 @@ export const api = {
     if (ignorarId !== undefined) parametros.set('ignorarId', String(ignorarId))
     return requisicao<EnderecoIp[]>(`/ips/mesmo-hostname?${parametros}`)
   },
+
+  listarUsuarios: () => requisicao<UsuarioIpam[]>('/usuarios'),
+  listarAuditoriaAcesso: () => requisicao<RegistroAuditoria[]>('/usuarios/auditoria'),
+  alterarPerfilUsuario: (id: number, perfil: Perfil, motivo: string) =>
+    requisicao<UsuarioIpam>(`/usuarios/${id}/perfil`, {
+      method: 'PUT',
+      body: JSON.stringify({ perfil, motivo }),
+    }),
+  desativarUsuario: (id: number, motivo: string) =>
+    requisicao<UsuarioIpam>(`/usuarios/${id}/desativar`, {
+      method: 'POST',
+      body: JSON.stringify({ motivo }),
+    }),
+  reativarUsuario: (id: number, motivo: string) =>
+    requisicao<UsuarioIpam>(`/usuarios/${id}/reativar`, { 
+      method: 'POST',
+      body: JSON.stringify({ motivo }),
+    }),
 
 }
 

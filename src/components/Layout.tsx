@@ -1,6 +1,6 @@
 import { type FormEvent, useMemo, useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router'
-import { LayoutDashboard, Moon, Network, Plus, Search, Sun, LogOut, UserRound, Layers } from 'lucide-react'
+import { LayoutDashboard, Moon, Network, Plus, Search, Sun, LogOut, UserRound, Layers, UserCog } from 'lucide-react'
 import { ROTULOS_PERFIL, useSessao } from '../sessao'
 import { api } from '../api/cliente'
 import { useCarregar } from '../useCarregar'
@@ -100,10 +100,21 @@ export function Layout() {
           VLANs padrão
         </NavLink>
 
+        {podeAdministrar && (
+          <NavLink
+            to="/usuarios"
+            className={({ isActive }) =>
+              isActive ? 'lateral__link lateral__link--ativo' : 'lateral__link'}
+          >
+            <UserCog size={16} aria-hidden="true" />
+            Usuários
+          </NavLink>
+        )}
+
         <div className="lateral__cabecalho">
           <span className="lateral__titulo">
             <Network size={16} aria-hidden="true" />
-            Seções
+            Unidades
           </span>
           {podeAdministrar && (
             <button
