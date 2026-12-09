@@ -1,27 +1,37 @@
-import { type FormEvent, useMemo, useState } from 'react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router'
-import { LayoutDashboard, Moon, Network, Plus, Search, Sun, LogOut, UserRound, Layers, UserCog } from 'lucide-react'
+import { type FormEvent, useEffect, useRef, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router'
+import { LogOut, Moon, Network, Search, Sun } from 'lucide-react'
 import { ROTULOS_PERFIL, useSessao } from '../sessao'
-import { api } from '../api/cliente'
-import { useCarregar } from '../useCarregar'
 import { useTema } from '../useTema'
-import { DialogoNovoDominio } from './DialogoNovoDominio'
+import { BarraDominios } from './BarraDominios'
+
+interface ContextoLayout {
+  definirDominioAtual: (id: number | null) => void
+}
+
+// Páginas fora da rota /dominios/:id (como a da sub-rede) usam isto para
+// destacar, na barra lateral, o domínio ao qual pertencem.
+export function useDefinirDominioAtual(id: number | null | undefined) {
+  const { definirDominioAtual } = useOutletContext<ContextoLayout>()
+  useEffect(() => {
+    definirDominioAtual(id ?? null)
+    return () => definirDominioAtual(null)
+  }, [id, definirDominioAtual])
+}
+
+const classeSecao = ({ isActive }: { isActive: boolean }) =>
+  isActive ? 'topo__secao topo__secao--ativa' : 'topo__secao'
 
 export function Layout() {
-  const dominios = useCarregar(() => api.listarDominios(), [])
   const { tema, alternar } = useTema()
   const navegar = useNavigate()
-  const [filtro, setFiltro] = useState('')
-  const [termo, setTermo] = useState('')
-  const [novoDominioAberto, setNovoDominioAberto] = useState(false)
+  const { pathname } = useLocation()
   const { usuario, perfil, podeAdministrar, sair } = useSessao()
+  const [termo, setTermo] = useState('')
+  const [dominioAtual, setDominioAtual] = useState<number | null>(null)
 
-
-  const visiveis = useMemo(() => {
-    const busca = filtro.trim().toLocaleLowerCase('pt-BR')
-    return (dominios.dados ?? []).filter((dominio) =>
-      dominio.nome.toLocaleLowerCase('pt-BR').includes(busca))
-  }, [dominios.dados, filtro])
+  // A lista de domínios só aparece onde ajuda a navegar entre eles.
+  const naSecaoDominios = pathname.startsWith('/dominios') || pathname.startsWith('/sub-redes')
 
   function buscar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault()
@@ -30,14 +40,38 @@ export function Layout() {
       navegar(`/busca?q=${encodeURIComponent(texto)}`)
     }
   }
+  const principalRef = useRef<HTMLElement>(null)
+
+  // A rolagem agora é do <main>, não da janela: volta ao topo a cada página.
+  useEffect(() => {
+    principalRef.current?.scrollTo(0, 0)
+  }, [pathname])
 
   const proximoTema = tema === 'claro' ? 'escuro' : 'claro'
+  const contexto: ContextoLayout = { definirDominioAtual: setDominioAtual }
 
   return (
     <div className="app">
       <header className="topo">
-        <Link to="/" className="topo__nome">IPAM</Link>
-        <span className="topo__descricao">Endereçamento de rede</span>
+        <Link to="/" className="topo__marca">
+          <Network size={20} aria-hidden="true" />
+          <span className="topo__nome">IPAM</span>
+          <span className="topo__descricao">Grupo Aço Cearense</span>
+        </Link>
+
+        <nav className="topo__secoes" aria-label="Seções">
+          <NavLink to="/" end className={classeSecao}>Painel</NavLink>
+          <NavLink
+            to="/dominios"
+            className={() => (naSecaoDominios ? 'topo__secao topo__secao--ativa' : 'topo__secao')}
+          >
+            Domínios
+          </NavLink>
+          <NavLink to="/vlans-padrao" className={classeSecao}>VLANs padrão</NavLink>
+          {podeAdministrar && (
+            <NavLink to="/usuarios" className={classeSecao}>Administração</NavLink>
+          )}
+        </nav>
 
         <form className="busca" role="search" onSubmit={buscar}>
           <Search size={16} className="busca__icone" aria-hidden="true" />
@@ -49,128 +83,39 @@ export function Layout() {
             type="search"
             value={termo}
             onChange={(evento) => setTermo(evento.target.value)}
-            placeholder="IP, CIDR, hostname ou descrição"
+            placeholder="Buscar IP, CIDR, hostname ou descrição"
           />
         </form>
 
-        <button
-          type="button"
-          className="tema-alternar"
-          onClick={alternar}
-          aria-label={`Ativar tema ${proximoTema}`}
-          title={`Ativar tema ${proximoTema}`}
-        >
-          {tema === 'claro'
-            ? <Moon size={18} aria-hidden="true" />
-            : <Sun size={18} aria-hidden="true" />}
-        </button>
-        <span className="topo__usuario">
-          <UserRound size={16} aria-hidden="true" />
-          {usuario}
-          <span className="topo__perfil">{ROTULOS_PERFIL[perfil]}</span>
-        </span>
-        <button
-          type="button"
-          className="tema-alternar"
-          onClick={sair}
-          aria-label="Sair"
-          title="Sair"
-        >
-          <LogOut size={18} aria-hidden="true" />
-        </button>
+        <div className="topo__acoes">
+          <button
+            type="button"
+            className="topo__botao"
+            onClick={alternar}
+            aria-label={`Ativar tema ${proximoTema}`}
+            title={`Ativar tema ${proximoTema}`}
+          >
+            {tema === 'claro' ? <Moon size={16} aria-hidden="true" /> : <Sun size={16} aria-hidden="true" />}
+          </button>
+
+          <span className="topo__usuario">
+            <span className="topo__avatar" aria-hidden="true">{usuario.slice(0, 2).toUpperCase()}</span>
+            <span className="topo__usuario-nome">{usuario}</span>
+            <span className="topo__perfil">{ROTULOS_PERFIL[perfil]}</span>
+          </span>
+
+          <button type="button" className="topo__botao" onClick={sair} aria-label="Sair" title="Sair">
+            <LogOut size={16} aria-hidden="true" />
+          </button>
+        </div>
       </header>
 
-      <aside className="lateral">
-        <NavLink
-          to="/"
-          end
-          className={({ isActive }) =>
-            isActive ? 'lateral__link lateral__link--ativo' : 'lateral__link'}
-        >
-          <LayoutDashboard size={16} aria-hidden="true" />
-          Visão geral
-        </NavLink>
-
-        <NavLink
-          to="/vlans-padrao"
-          className={({ isActive }) =>
-            isActive ? 'lateral__link lateral__link--ativo' : 'lateral__link'}
-        >
-          <Layers size={16} aria-hidden="true" />
-          VLANs padrão
-        </NavLink>
-
-        {podeAdministrar && (
-          <NavLink
-            to="/usuarios"
-            className={({ isActive }) =>
-              isActive ? 'lateral__link lateral__link--ativo' : 'lateral__link'}
-          >
-            <UserCog size={16} aria-hidden="true" />
-            Usuários
-          </NavLink>
-        )}
-
-        <div className="lateral__cabecalho">
-          <span className="lateral__titulo">
-            <Network size={16} aria-hidden="true" />
-            Seções
-          </span>
-          {podeAdministrar && (
-            <button
-              type="button"
-              className="botao-icone"
-              onClick={() => setNovoDominioAberto(true)}
-              aria-label="Criar novo domínio"
-              title="Criar novo domínio"
-            >
-              <Plus size={18} aria-hidden="true" />
-            </button>
-          )}
-        </div>
-
-        <div className="filtro">
-          <label htmlFor="filtro-dominios" className="visualmente-oculto">Filtrar seções por nome</label>
-          <input
-            id="filtro-dominios"
-            type="search"
-            value={filtro}
-            onChange={(evento) => setFiltro(evento.target.value)}
-            placeholder="Filtrar por nome"
-          />
-        </div>
-
-        {dominios.erro && <p className="alerta" role="alert">{dominios.erro}</p>}
-
-        <nav aria-label="Seções">
-          <ul className="dominios">
-            {visiveis.map((dominio) => (
-              <li key={dominio.id}>
-                <NavLink
-                  to={`/dominios/${dominio.id}`}
-                  className={({ isActive }) => (isActive ? 'dominio dominio--ativa' : 'dominio')}
-                >
-                  {dominio.nome}
-                </NavLink>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      </aside>
-
-      <main className="painel">
-        <Outlet />
-      </main>
-
-      <DialogoNovoDominio
-        aberto={novoDominioAberto}
-        aoFechar={() => setNovoDominioAberto(false)}
-        aoCriar={(dominio) => {
-          setNovoDominioAberto(false)
-          dominios.recarregar()
-          navegar(`/dominios/${dominio.id}`)
-        }}
-      />
+      <div className="corpo">
+        {naSecaoDominios && <BarraDominios dominioAtual={dominioAtual} />}
+        <main className="painel" ref={principalRef}>
+          <Outlet context={contexto} />
+        </main>
+      </div>
     </div>
   )
 }

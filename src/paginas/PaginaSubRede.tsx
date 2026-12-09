@@ -14,6 +14,7 @@ import { useCarregar } from '../useCarregar'
 import { MapaEnderecos } from '../components/MapaEnderecos'
 import { useSessao } from '../sessao'
 import { SeloDominioVlan } from '../components/SeloDominioVlan'
+import { useDefinirDominioAtual } from '../components/Layout'
 
 interface EstadoDialogoIp {
   aberto: boolean
@@ -29,6 +30,8 @@ export function PaginaSubRede() {
   const id = Number(subRedeId)
 
   const subRede = useCarregar(() => api.buscarSubRede(id), [id])
+  useDefinirDominioAtual(subRede.dados?.dominioId)
+
   const ips = useCarregar(() => api.listarIpsDaSubRede(id), [id])
   const filhas = useCarregar(() => api.listarFilhas(id), [id])
 

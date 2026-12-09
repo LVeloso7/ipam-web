@@ -1,21 +1,19 @@
 <!doctype html>
-<html lang="en">
+<html lang="pt-BR">
 
 <head>
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ipam-web</title>
+  <title>IPAM · Grupo Aço Cearense</title>
   <script>
     (function () {
       try {
         var salvo = localStorage.getItem('ipam-tema');
-        var tema = salvo === 'claro' || salvo === 'escuro'
-          ? salvo
-          : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro');
-        document.documentElement.dataset.tema = tema;
+        // Sem escolha salva, o padrão é o tema escuro.
+        document.documentElement.dataset.tema = salvo === 'claro' ? 'claro' : 'escuro';
       } catch (e) {
-        document.documentElement.dataset.tema = 'claro';
+        document.documentElement.dataset.tema = 'escuro';
       }
     })();
   </script>
