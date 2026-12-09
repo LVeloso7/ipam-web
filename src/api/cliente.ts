@@ -1,6 +1,6 @@
 import type {
-  EnderecoIp, ProblemDetail, ProximoIp, Resumo, Dominio, SubRede, Vrf, ResultadoBusca, NovoDominio, NovaSubRede, Vlan, 
-  Usuario, DadosVlan, VlanPadrao, DadosIp, NovoIp, RegistroAuditoria, UsuarioIpam, Perfil,
+  EnderecoIp, ProblemDetail, ProximoIp, Resumo, Dominio, SubRede, Vrf, ResultadoBusca, NovoDominio, NovaSubRede, Vlan,
+  Usuario, DadosVlan, VlanPadrao, DadosIp, NovoIp, RegistroAuditoria, UsuarioIpam, Perfil, VlanResumo,
 } from './tipos'
 
 export class ErroApi extends Error {
@@ -139,6 +139,8 @@ export const api = {
   listarVlansDoDominio: (dominioId: number) =>
     requisicao<Vlan[]>(`/dominios/${dominioId}/vlans`),
 
+  listarTodasVlans: () => requisicao<VlanResumo[]>('/vlans'),
+
   criarSubRede: (vrfId: number, dados: NovaSubRede) =>
     requisicao<SubRede>(`/vrfs/${vrfId}/sub-redes`, {
       method: 'POST',
@@ -203,7 +205,7 @@ export const api = {
       body: JSON.stringify({ motivo }),
     }),
   reativarUsuario: (id: number, motivo: string) =>
-    requisicao<UsuarioIpam>(`/usuarios/${id}/reativar`, { 
+    requisicao<UsuarioIpam>(`/usuarios/${id}/reativar`, {
       method: 'POST',
       body: JSON.stringify({ motivo }),
     }),

@@ -13,6 +13,7 @@ import { formatarData } from '../formatar'
 import { useCarregar } from '../useCarregar'
 import { MapaEnderecos } from '../components/MapaEnderecos'
 import { useSessao } from '../sessao'
+import { SeloDominioVlan } from '../components/SeloDominioVlan'
 
 interface EstadoDialogoIp {
   aberto: boolean
@@ -149,7 +150,10 @@ export function PaginaSubRede() {
         </div>
         <div>
           <dt>VLAN</dt>
-          <dd>{s.vlanNumero !== null ? `${s.vlanNumero} (${s.vlanNome})` : 'Não informada'}</dd>
+          <dd>
+            {s.vlanNumero !== null ? `${s.vlanNumero} (${s.vlanNome})` : 'Não informada'}
+            <SeloDominioVlan subRede={s} />
+          </dd>
         </div>
         <div>
           <dt>VRF</dt>

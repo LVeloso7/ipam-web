@@ -4,6 +4,7 @@ import type { Dominio, SubRede } from '../api/tipos'
 import { useCarregar } from '../useCarregar'
 import { Campo } from './Campo'
 import { Dialogo } from './Dialogo'
+import { SeletorVlan } from './SeletorVlan'
 
 interface Props {
   aberto: boolean
@@ -21,9 +22,11 @@ export function DialogoNovaSubRede({ aberto, dominio, vrfSugeridaId, aoFechar, a
     () => (aberto ? api.listarVrfs() : Promise.resolve([])),
     [aberto],
   )
+  // Todas as VLANs, de todos os domínios: a sub-rede pode usar uma VLAN
+  // compartilhada. O SeletorVlan separa as deste domínio das demais.
   const vlans = useCarregar(
-    () => (aberto ? api.listarVlansDoDominio(dominio.id) : Promise.resolve([])),
-    [aberto, dominio.id],
+    () => (aberto ? api.listarTodasVlans() : Promise.resolve([])),
+    [aberto],
   )
 
   const [vrfId, setVrfId] = useState('')
@@ -123,27 +126,14 @@ export function DialogoNovaSubRede({ aberto, dominio, vrfSugeridaId, aoFechar, a
         </div>
 
         <div className="formulario__linha">
-          <Campo
+          <SeletorVlan
             id={`${id}-vlan`}
-            rotulo="VLAN"
-            dica={vlans.dados?.length ? undefined : 'Esta seção ainda não tem VLANs.'}
+            dominioId={dominio.id}
+            vlans={vlans.dados ?? []}
+            valor={vlanId}
+            aoMudar={setVlanId}
             erro={erros.vlanId}
-          >
-            <select
-              id={`${id}-vlan`}
-              value={vlanId}
-              onChange={(e) => setVlanId(e.target.value)}
-              aria-invalid={Boolean(erros.vlanId)}
-              aria-describedby={`${id}-vlan-mensagem`}
-            >
-              <option value="">Sem VLAN</option>
-              {(vlans.dados ?? []).map((vlan) => (
-                <option key={vlan.id} value={vlan.id}>
-                  {vlan.numero} ({vlan.nome})
-                </option>
-              ))}
-            </select>
-          </Campo>
+          />
 
           <Campo id={`${id}-unidade`} rotulo="Unidade" erro={erros.unidade}>
             <input

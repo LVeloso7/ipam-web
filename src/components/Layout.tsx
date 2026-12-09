@@ -114,7 +114,7 @@ export function Layout() {
         <div className="lateral__cabecalho">
           <span className="lateral__titulo">
             <Network size={16} aria-hidden="true" />
-            Unidades
+            Seções
           </span>
           {podeAdministrar && (
             <button

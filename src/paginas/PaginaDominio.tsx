@@ -11,6 +11,7 @@ import { DialogoNovaSubRede } from '../components/DialogoNovaSubRede'
 import { EsqueletoTabela, EsqueletoTitulo } from '../components/Esqueleto'
 import { useCarregar } from '../useCarregar'
 import { useSessao } from '../sessao'
+import { SeloDominioVlan } from '../components/SeloDominioVlan'
 
 export function PaginaDominio() {
   const { dominioId } = useParams()
@@ -48,7 +49,7 @@ export function PaginaDominio() {
           <h1 className="titulo">{dominio.dados.nome}</h1>
           {dominio.dados.descricao && <p className="subtitulo">{dominio.dados.descricao}</p>}
         </div>
-        {aba === 'sub-redes' &&  podeOperar && (
+        {aba === 'sub-redes' && podeOperar && (
           <button type="button" className="botao" onClick={() => setNovaSubRedeAberta(true)}>
             <Plus size={16} aria-hidden="true" />
             Nova sub-rede
@@ -116,6 +117,7 @@ export function PaginaDominio() {
                           <>
                             <span className="vlan__numero">{subRede.vlanNumero}</span>{' '}
                             <span className="vlan__nome">{subRede.vlanNome}</span>
+                            <SeloDominioVlan subRede={subRede} />
                           </>
                         ) : (
                           '—'

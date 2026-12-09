@@ -29,6 +29,8 @@ export interface SubRede {
   vlanId: number | null
   vlanNumero: number | null
   vlanNome: string | null
+  vlanDominioId: number | null;
+  vlanDominioNome: string | null;
   unidade: string | null
   descricao: string | null
   criadoEm: string
@@ -100,6 +102,14 @@ export interface Vlan {
   situacao: SituacaoVlan
   nomePadrao: string | null
   quantidadeSubRedes: number
+}
+
+export interface VlanResumo {
+  id: number
+  dominioId: number
+  dominioNome: string
+  numero: number
+  nome: string
 }
 
 export interface VlanPadrao {
