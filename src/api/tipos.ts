@@ -199,4 +199,22 @@ export interface Qualidade {
   ipsSemHostname: number
   ipsSemResponsavel: number
   ipsParaRevisar: number
+  subRedesSemIps: number
+}
+
+export type TipoPendencia =
+  | 'SUB_REDES_SEM_GATEWAY'
+  | 'SUB_REDES_SEM_VLAN'
+  | 'SUB_REDES_SEM_IPS'
+  | 'IPS_SEM_HOSTNAME'
+  | 'IPS_SEM_RESPONSAVEL'
+  | 'IPS_PARA_REVISAR'
+
+export interface Pendencias {
+  tipo: TipoPendencia
+  total: number
+  pagina: number
+  tamanhoPagina: number
+  subRedes: SubRede[]
+  ips: EnderecoIp[]
 }

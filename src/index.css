@@ -2219,3 +2219,57 @@ a.cidr,
   font-variant-numeric: tabular-nums;
   color: var(--tinta-suave);
 }
+
+/* Indicadores clicáveis */
+.indicador {
+  display: block;
+  padding: 0;
+}
+
+.indicador__link {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.875rem;
+  padding: 0.625rem 1rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.indicador__link:hover {
+  background: var(--destaque-linha);
+}
+
+.indicador__link:hover .indicador__rotulo {
+  text-decoration: underline;
+}
+
+.indicador:last-child .indicador__link {
+  border-radius: 0 0 var(--raio) var(--raio);
+}
+
+/* Seletores na barra de comandos */
+.seletor {
+  height: 2rem;
+  padding: 0 0.5rem;
+  font: inherit;
+  font-size: var(--texto-p);
+  border: 1px solid var(--linha-campo);
+  border-radius: var(--raio);
+  background: var(--superficie);
+  color: var(--tinta);
+}
+
+/* Paginação */
+.paginacao {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.paginacao__posicao {
+  font-size: var(--texto-p);
+  color: var(--tinta-suave);
+  font-variant-numeric: tabular-nums;
+}

@@ -1,37 +1,9 @@
 import { Link } from 'react-router'
 import { api } from '../api/cliente'
-import type { Qualidade } from '../api/tipos'
+import { ORDEM_PENDENCIAS, PENDENCIAS } from '../pendencias'
 import { BarraOcupacao } from '../components/BarraOcupacao'
 import { Cidr } from '../components/Cidr'
 import { useCarregar } from '../useCarregar'
-
-const ITENS_QUALIDADE: { chave: keyof Qualidade; rotulo: string; explicacao: string }[] = [
-  {
-    chave: 'subRedesSemGateway',
-    rotulo: 'Sub-redes sem gateway',
-    explicacao: 'Não contam links /30, /31 nem endereços de host.',
-  },
-  {
-    chave: 'subRedesSemVlan',
-    rotulo: 'Sub-redes sem VLAN',
-    explicacao: 'Sem a VLAN, não dá para saber em que segmento físico a rede está.',
-  },
-  {
-    chave: 'ipsSemHostname',
-    rotulo: 'IPs sem hostname',
-    explicacao: 'Endereços em uso sem identificação do equipamento.',
-  },
-  {
-    chave: 'ipsSemResponsavel',
-    rotulo: 'IPs sem responsável',
-    explicacao: 'Ninguém a quem perguntar se o endereço ainda é usado.',
-  },
-  {
-    chave: 'ipsParaRevisar',
-    rotulo: 'Registros importados para revisar',
-    explicacao: 'Hostnames do phpIPAM fora do padrão, guardados na descrição.',
-  },
-]
 
 export function PaginaPainel() {
   const resumo = useCarregar(() => api.resumo(), [])
@@ -41,11 +13,11 @@ export function PaginaPainel() {
 
   const cartoes = resumo.dados
     ? [
-        { rotulo: 'Domínios', valor: resumo.dados.dominios },
-        { rotulo: 'Sub-redes', valor: resumo.dados.subRedes },
-        { rotulo: 'Endereços IP', valor: resumo.dados.enderecosIp },
-        { rotulo: 'VLANs', valor: resumo.dados.vlans },
-      ]
+      { rotulo: 'Domínios', valor: resumo.dados.dominios },
+      { rotulo: 'Sub-redes', valor: resumo.dados.subRedes },
+      { rotulo: 'Endereços IP', valor: resumo.dados.enderecosIp },
+      { rotulo: 'VLANs', valor: resumo.dados.vlans },
+    ]
     : []
 
   // Os mais ocupados primeiro: é o que pede atenção.
@@ -111,20 +83,24 @@ export function PaginaPainel() {
 
         <section className="quadro" aria-labelledby="titulo-qualidade">
           <div className="quadro__cabecalho">
-            <h2 id="titulo-qualidade" className="quadro__titulo">Qualidade dos dados</h2>
+            <h2 id="titulo-qualidade" className="quadro__titulo">Pendências</h2>
+            <Link to="/pendencias" className="quadro__nota">Ver todas</Link>
           </div>
           {qualidade.erro && <p className="alerta" role="alert">{qualidade.erro}</p>}
           {qualidade.dados && (
             <ul className="indicadores">
-              {ITENS_QUALIDADE.map(({ chave, rotulo, explicacao }) => {
-                const valor = qualidade.dados![chave]
+              {ORDEM_PENDENCIAS.map((tipo) => {
+                const { rotulo, explicacao, campo } = PENDENCIAS[tipo]
+                const valor = qualidade.dados![campo]
                 return (
-                  <li key={chave} className={valor > 0 ? 'indicador indicador--pendente' : 'indicador'}>
-                    <span className="indicador__valor">{valor.toLocaleString('pt-BR')}</span>
-                    <span>
-                      <span className="indicador__rotulo">{rotulo}</span>
-                      <span className="indicador__explicacao">{explicacao}</span>
-                    </span>
+                  <li key={tipo} className={valor > 0 ? 'indicador indicador--pendente' : 'indicador'}>
+                    <Link to={`/pendencias?tipo=${tipo}`} className="indicador__link">
+                      <span className="indicador__valor">{valor.toLocaleString('pt-BR')}</span>
+                      <span>
+                        <span className="indicador__rotulo">{rotulo}</span>
+                        <span className="indicador__explicacao">{explicacao}</span>
+                      </span>
+                    </Link>
                   </li>
                 )
               })}

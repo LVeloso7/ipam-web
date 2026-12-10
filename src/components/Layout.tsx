@@ -60,7 +60,16 @@ export function Layout() {
         </Link>
 
         <nav className="topo__secoes" aria-label="Seções">
-          <NavLink to="/" end className={classeSecao}>Painel</NavLink>
+          <NavLink
+            to="/"
+            end
+            className={() =>
+              pathname === '/' || pathname.startsWith('/pendencias')
+                ? 'topo__secao topo__secao--ativa'
+                : 'topo__secao'}
+          >
+            Painel
+          </NavLink>
           <NavLink
             to="/dominios"
             className={() => (naSecaoDominios ? 'topo__secao topo__secao--ativa' : 'topo__secao')}

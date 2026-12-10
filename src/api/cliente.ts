@@ -1,6 +1,7 @@
 import type {
   EnderecoIp, ProblemDetail, ProximoIp, Resumo, Dominio, SubRede, Vrf, ResultadoBusca, NovoDominio, NovaSubRede, Vlan,
   Usuario, DadosVlan, VlanPadrao, DadosIp, NovoIp, RegistroAuditoria, UsuarioIpam, Perfil, VlanResumo, DominioOcupacao, Qualidade,
+  Pendencias, TipoPendencia
 } from './tipos'
 
 export class ErroApi extends Error {
@@ -212,7 +213,12 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ motivo }),
     }),
-
+    
+  listarPendencias: (tipo: TipoPendencia, dominioId: number | null, pagina: number) => {
+    const parametros = new URLSearchParams({ tipo, pagina: String(pagina) })
+    if (dominioId !== null) parametros.set('dominioId', String(dominioId))
+    return requisicao<Pendencias>(`/pendencias?${parametros}`)
+  },
 }
 
 // Converte qualquer erro capturado numa mensagem para o usuário.
