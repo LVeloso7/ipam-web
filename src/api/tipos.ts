@@ -184,3 +184,19 @@ export interface RegistroAuditoria {
   valorNovo: string | null
   motivo: string | null
 }
+
+export interface DominioOcupacao {
+  dominioId: number
+  nome: string
+  subRedes: number
+  enderecosIp: number
+  ocupacao: Ocupacao
+}
+
+export interface Qualidade {
+  subRedesSemVlan: number
+  subRedesSemGateway: number
+  ipsSemHostname: number
+  ipsSemResponsavel: number
+  ipsParaRevisar: number
+}

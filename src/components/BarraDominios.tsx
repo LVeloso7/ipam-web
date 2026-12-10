@@ -6,8 +6,15 @@ import { useSessao } from '../sessao'
 import { useCarregar } from '../useCarregar'
 import { DialogoNovoDominio } from './DialogoNovoDominio'
 
+// Mesmas faixas das marcas de escala da barra de ocupação (70% e 85%).
+function faixa(percentual: number) {
+  if (percentual >= 85) return 'critico'
+  if (percentual >= 70) return 'atencao'
+  return 'normal'
+}
+
 export function BarraDominios({ dominioAtual }: { dominioAtual: number | null }) {
-  const dominios = useCarregar(() => api.listarDominios(), [])
+  const dominios = useCarregar(() => api.ocupacaoPorDominio(), [])
   const { podeAdministrar } = useSessao()
   const navegar = useNavigate()
   const [filtro, setFiltro] = useState('')
@@ -54,18 +61,35 @@ export function BarraDominios({ dominioAtual }: { dominioAtual: number | null })
 
       <nav aria-label="Lista de domínios">
         <ul className="dominios">
-          {visiveis.map((dominio) => (
-            <li key={dominio.id}>
-              <NavLink
-                to={`/dominios/${dominio.id}`}
-                className={({ isActive }) =>
-                  isActive || dominio.id === dominioAtual ? 'dominio dominio--ativa' : 'dominio'}
-                title={dominio.nome}
-              >
-                {dominio.nome}
-              </NavLink>
-            </li>
-          ))}
+          {visiveis.map((dominio) => {
+            const percentual = dominio.ocupacao.percentual
+            const temIpv4 = dominio.ocupacao.total !== '0'
+            return (
+              <li key={dominio.dominioId}>
+                <NavLink
+                  to={`/dominios/${dominio.dominioId}`}
+                  className={({ isActive }) =>
+                    isActive || dominio.dominioId === dominioAtual ? 'dominio dominio--ativa' : 'dominio'}
+                  title={dominio.nome}
+                >
+                  <span className="dominio__nome">{dominio.nome}</span>
+                  {temIpv4 && (
+                    <span className="dominio__ocupacao">
+                      <span className="dominio__trilho" aria-hidden="true">
+                        <span
+                          className={`dominio__preenchimento dominio__preenchimento--${faixa(percentual)}`}
+                          style={{ width: `${Math.min(percentual, 100)}%` }}
+                        />
+                      </span>
+                      <span className="dominio__percentual">
+                        {percentual > 0 && percentual < 1 ? '<1' : Math.round(percentual)}%                        <span className="visualmente-oculto"> ocupado</span>
+                      </span>
+                    </span>
+                  )}
+                </NavLink>
+              </li>
+            )
+          })}
         </ul>
       </nav>
 

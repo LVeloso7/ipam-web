@@ -1,6 +1,6 @@
 import type {
   EnderecoIp, ProblemDetail, ProximoIp, Resumo, Dominio, SubRede, Vrf, ResultadoBusca, NovoDominio, NovaSubRede, Vlan,
-  Usuario, DadosVlan, VlanPadrao, DadosIp, NovoIp, RegistroAuditoria, UsuarioIpam, Perfil, VlanResumo,
+  Usuario, DadosVlan, VlanPadrao, DadosIp, NovoIp, RegistroAuditoria, UsuarioIpam, Perfil, VlanResumo, DominioOcupacao, Qualidade,
 } from './tipos'
 
 export class ErroApi extends Error {
@@ -114,6 +114,9 @@ export const api = {
     requisicao<ResultadoBusca>(`/busca?q=${encodeURIComponent(termo)}`),
 
   resumo: () => requisicao<Resumo>('/painel/resumo'),
+  ocupacaoPorDominio: () => requisicao<DominioOcupacao[]>('/painel/dominios'),
+
+  qualidade: () => requisicao<Qualidade>('/painel/qualidade'),
 
   listarVrfs: () => requisicao<Vrf[]>('/vrfs'),
 
