@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { Check, Copy, LocateFixed, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Check, Copy, LocateFixed, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { api, mensagemDeErro } from '../api/cliente'
 import type { EnderecoIp, ProximoIp } from '../api/tipos'
 import { BarraOcupacao } from '../components/BarraOcupacao'
@@ -8,13 +8,13 @@ import { Cidr } from '../components/Cidr'
 import { DialogoConfirmacao } from '../components/DialogoConfirmacao'
 import { DialogoIp } from '../components/DialogoIp'
 import { EsqueletoTabela, EsqueletoTitulo } from '../components/Esqueleto'
+import { MapaEnderecos } from '../components/MapaEnderecos'
+import { SeloDominioVlan } from '../components/SeloDominioVlan'
 import { SeloStatus } from '../components/SeloStatus'
+import { useDefinirDominioAtual } from '../components/Layout'
 import { formatarData } from '../formatar'
 import { useCarregar } from '../useCarregar'
-import { MapaEnderecos } from '../components/MapaEnderecos'
 import { useSessao } from '../sessao'
-import { SeloDominioVlan } from '../components/SeloDominioVlan'
-import { useDefinirDominioAtual } from '../components/Layout'
 
 interface EstadoDialogoIp {
   aberto: boolean
@@ -82,6 +82,12 @@ export function PaginaSubRede() {
     }
   }
 
+  function atualizar() {
+    subRede.recarregar()
+    ips.recarregar()
+    filhas.recarregar()
+  }
+
   function aposSalvar(salvo: EnderecoIp, eraEdicao: boolean) {
     setDialogoIp(DIALOGO_FECHADO)
     setProximo(null)
@@ -130,92 +136,118 @@ export function PaginaSubRede() {
   return (
     <section>
       <nav className="migalhas" aria-label="Localização">
+        <Link to="/dominios">Domínios</Link>
+        <span aria-hidden="true">›</span>
         <Link to={`/dominios/${s.dominioId}`}>{s.dominioNome}</Link>
         {s.paiId !== null && (
           <>
-            <span aria-hidden="true">/</span>
+            <span aria-hidden="true">›</span>
             <Link to={`/sub-redes/${s.paiId}`}>
               {pai.dados ? <Cidr cidr={pai.dados.cidr} /> : 'Sub-rede superior'}
             </Link>
           </>
         )}
+        <span aria-hidden="true">›</span>
+        <span aria-current="page"><Cidr cidr={s.cidr} /></span>
       </nav>
 
-      <h1 className="titulo titulo--cidr">
-        <Cidr cidr={s.cidr} />
-      </h1>
-      <p className="subtitulo">{s.descricao ?? 'Sem descrição'}</p>
-
-      <dl className="atributos">
+      <div className="cabecalho-pagina">
         <div>
-          <dt>Gateway</dt>
-          <dd className="numerico">{gateway ? gateway.endereco : 'Não definido'}</dd>
+          <h1 className="titulo titulo--cidr"><Cidr cidr={s.cidr} /></h1>
+          <p className="subtitulo">{s.descricao ?? 'Sem descrição'}</p>
         </div>
-        <div>
-          <dt>VLAN</dt>
-          <dd>
-            {s.vlanNumero !== null ? `${s.vlanNumero} (${s.vlanNome})` : 'Não informada'}
-            <SeloDominioVlan subRede={s} />
-          </dd>
-        </div>
-        <div>
-          <dt>VRF</dt>
-          <dd>{s.vrfNome}</dd>
-        </div>
-        <div>
-          <dt>Unidade</dt>
-          <dd>{s.unidade ?? 'Não informada'}</dd>
-        </div>
-        <div>
-          <dt>Cadastrada</dt>
-          <dd>{formatarData(s.criadoEm)} por {s.criadoPor}</dd>
-        </div>
-      </dl>
-
-      <div className="bloco">
-        <h2 className="bloco__titulo">Ocupação</h2>
-        <BarraOcupacao ocupacao={s.ocupacao} detalhada />
-        {enderecosEmFilhas > 0n && (
-          <p className="nota">
-            Inclui {enderecosEmFilhas.toLocaleString('pt-BR')} endereços alocados às sub-redes contidas.
-          </p>
-        )}
       </div>
 
-      <div className="bloco">
-        <div className="proximo-livre">
-          <button type="button" className="botao botao--secundario" onClick={sugerirProximo}>
+      <div className="comandos">
+        <div className="comandos__grupo">
+          {podeOperar && (
+            <button
+              type="button"
+              className="botao"
+              onClick={() => setDialogoIp({ aberto: true, ip: null, endereco: null })}
+            >
+              <Plus size={16} aria-hidden="true" />
+              Cadastrar IP
+            </button>
+          )}
+          <button type="button" className="botao botao--sutil" onClick={sugerirProximo}>
             <LocateFixed size={16} aria-hidden="true" />
             Sugerir próximo IP livre
           </button>
-          {proximoDestaSubRede && (
-            <>
-              <output key={proximoDestaSubRede.endereco} className="proximo-livre__endereco">
-                {proximoDestaSubRede.endereco}
-              </output>
-              <button
-                type="button"
-                className="botao botao--secundario"
-                onClick={() => copiar(proximoDestaSubRede.endereco)}
-              >
-                {copiado ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
-                {copiado ? 'Copiado' : 'Copiar'}
-              </button>
-              {podeOperar && (
-                <button
-                  type="button"
-                  className="botao"
-                  onClick={() => setDialogoIp({ aberto: true, ip: null, endereco: proximoDestaSubRede.endereco })}
-                >
-                  <Plus size={16} aria-hidden="true" />
-                  Cadastrar este IP
-                </button>
-              )}
-            </>
+          <button type="button" className="botao botao--sutil" onClick={atualizar}>
+            <RefreshCw size={16} aria-hidden="true" />
+            Atualizar
+          </button>
+        </div>
+      </div>
+
+      {proximoDestaSubRede && (
+        <div className="mensagem" role="status">
+          <span>
+            Próximo IP livre:{' '}
+            <output key={proximoDestaSubRede.endereco} className="mensagem__destaque">
+              {proximoDestaSubRede.endereco}
+            </output>
+          </span>
+          <button
+            type="button"
+            className="botao botao--sutil"
+            onClick={() => copiar(proximoDestaSubRede.endereco)}
+          >
+            {copiado ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+            {copiado ? 'Copiado' : 'Copiar'}
+          </button>
+          {podeOperar && (
+            <button
+              type="button"
+              className="botao botao--sutil"
+              onClick={() => setDialogoIp({ aberto: true, ip: null, endereco: proximoDestaSubRede.endereco })}
+            >
+              <Plus size={16} aria-hidden="true" />
+              Cadastrar este IP
+            </button>
           )}
         </div>
-        {erroProximo && <p className="alerta" role="alert">{erroProximo}</p>}
-      </div>
+      )}
+      {erroProximo && <p className="alerta" role="alert">{erroProximo}</p>}
+
+      <section className="essenciais" aria-labelledby="titulo-essenciais">
+        <h2 id="titulo-essenciais" className="visualmente-oculto">Informações da sub-rede</h2>
+        <dl className="essenciais__lista">
+          <div>
+            <dt>Gateway</dt>
+            <dd className="numerico">{gateway ? gateway.endereco : 'Não definido'}</dd>
+          </div>
+          <div>
+            <dt>VLAN</dt>
+            <dd>
+              {s.vlanNumero !== null ? `${s.vlanNumero} (${s.vlanNome})` : 'Não informada'}
+              <SeloDominioVlan subRede={s} />
+            </dd>
+          </div>
+          <div>
+            <dt>VRF</dt>
+            <dd>{s.vrfNome}</dd>
+          </div>
+          <div>
+            <dt>Unidade</dt>
+            <dd>{s.unidade ?? 'Não informada'}</dd>
+          </div>
+          <div>
+            <dt>Cadastrada</dt>
+            <dd>{formatarData(s.criadoEm)} por {s.criadoPor}</dd>
+          </div>
+        </dl>
+        <div className="essenciais__ocupacao">
+          <span className="essenciais__rotulo">Ocupação</span>
+          <BarraOcupacao ocupacao={s.ocupacao} detalhada />
+          {enderecosEmFilhas > 0n && (
+            <p className="nota">
+              Inclui {enderecosEmFilhas.toLocaleString('pt-BR')} endereços alocados às sub-redes contidas.
+            </p>
+          )}
+        </div>
+      </section>
 
       {filhas.dados && filhas.dados.length > 0 && (
         <div className="bloco">
@@ -250,35 +282,22 @@ export function PaginaSubRede() {
       <div className="bloco">
         <div className="bloco__cabecalho">
           <h2 className="bloco__titulo">
-            Endereços cadastrados {ips.dados && `(${ips.dados.length})`}
+            Endereços cadastrados {ips.dados && `(${ips.dados.length.toLocaleString('pt-BR')})`}
           </h2>
-          <div className="bloco__acoes">
-            {ips.dados && ips.dados.length > 0 && (
-              <>
-                <label htmlFor="filtro-ips" className="visualmente-oculto">Filtrar endereços</label>
-                <input
-                  id="filtro-ips"
-                  type="search"
-                  className="filtro-tabela"
-                  value={filtro}
-                  onChange={(e) => setFiltro(e.target.value)}
-                  placeholder="Filtrar por endereço, hostname, MAC..."
-                />
-              </>
-            )}
-            {podeOperar && (
-              <button
-                type="button"
-                className="botao"
-                onClick={() => setDialogoIp({ aberto: true, ip: null, endereco: null })}
-              >
-                <Plus size={16} aria-hidden="true" />
-                Cadastrar IP
-              </button>
-            )}
-          </div>
+          {ips.dados && ips.dados.length > 0 && (
+            <div className="bloco__acoes">
+              <label htmlFor="filtro-ips" className="visualmente-oculto">Filtrar endereços</label>
+              <input
+                id="filtro-ips"
+                type="search"
+                className="filtro-tabela"
+                value={filtro}
+                onChange={(e) => setFiltro(e.target.value)}
+                placeholder="Filtrar por endereço, hostname, MAC..."
+              />
+            </div>
+          )}
         </div>
-
 
         {aviso && <p className="aviso" role="status">{aviso}</p>}
         {erroIps && <p className="alerta" role="alert">{erroIps}</p>}
@@ -286,7 +305,7 @@ export function PaginaSubRede() {
 
         {ips.dados && ips.dados.length === 0 && (
           <p className="vazio">
-            Nenhum endereço cadastrado diretamente nesta sub-rede. {podeOperar && 'Use "Cadastrar IP" para o primeiro.'}
+            Nenhum endereço cadastrado diretamente nesta sub-rede.{podeOperar && ' Use "Cadastrar IP" para o primeiro.'}
           </p>
         )}
 
@@ -306,7 +325,7 @@ export function PaginaSubRede() {
                   <th scope="col">Responsável</th>
                   <th scope="col">Descrição</th>
                   <th scope="col">Última alteração</th>
-                  {podeOperar && (<th scope="col"><span className="visualmente-oculto">Ações</span></th>)}
+                  {podeOperar && <th scope="col"><span className="visualmente-oculto">Ações</span></th>}
                 </tr>
               </thead>
               <tbody>
@@ -320,10 +339,9 @@ export function PaginaSubRede() {
                     <td className="numerico">{ip.mac ?? '—'}</td>
                     <td><SeloStatus status={ip.status} /></td>
                     <td>{ip.responsavel ?? '—'}</td>
-                    <td>{ip.descricao ?? '—'}</td>
-                    <td>
-                      {formatarData(ip.atualizadoEm ?? ip.criadoEm)} por{' '}
-                      {ip.atualizadoPor ?? ip.criadoPor}
+                    <td className="celula-descricao">{ip.descricao ?? '—'}</td>
+                    <td className="celula-data">
+                      {formatarData(ip.atualizadoEm ?? ip.criadoEm)} por {ip.atualizadoPor ?? ip.criadoPor}
                     </td>
                     {podeOperar && (
                       <td className="celula-acoes">
@@ -354,6 +372,7 @@ export function PaginaSubRede() {
           </div>
         )}
       </div>
+
       <details className="bloco bloco--recolhivel" open>
         <summary className="bloco__titulo">Mapa de endereços</summary>
         {ips.dados && filhas.dados ? (

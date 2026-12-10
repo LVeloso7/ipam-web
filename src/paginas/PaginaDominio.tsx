@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
-import { Plus } from 'lucide-react'
+import { Plus, RefreshCw } from 'lucide-react'
 import { api } from '../api/cliente'
 import { achatar, montarArvore } from '../arvore'
 import { AbaVlans } from '../components/AbaVlans'
@@ -9,9 +9,9 @@ import { Cidr } from '../components/Cidr'
 import { ConectorArvore } from '../components/ConectorArvore'
 import { DialogoNovaSubRede } from '../components/DialogoNovaSubRede'
 import { EsqueletoTabela, EsqueletoTitulo } from '../components/Esqueleto'
+import { SeloDominioVlan } from '../components/SeloDominioVlan'
 import { useCarregar } from '../useCarregar'
 import { useSessao } from '../sessao'
-import { SeloDominioVlan } from '../components/SeloDominioVlan'
 
 export function PaginaDominio() {
   const { dominioId } = useParams()
@@ -25,10 +25,25 @@ export function PaginaDominio() {
   const subRedes = useCarregar(() => api.listarSubRedesDaDominio(id), [id])
   const [novaSubRedeAberta, setNovaSubRedeAberta] = useState(false)
 
+  // O filtro pertence ao domínio em que foi digitado: ao trocar de domínio,
+  // começa vazio, sem precisar de um useEffect para limpar.
+  const [filtro, setFiltro] = useState({ dominioId: id, texto: '' })
+  const textoFiltro = filtro.dominioId === id ? filtro.texto : ''
+  const termo = textoFiltro.trim().toLowerCase()
+
   const linhas = useMemo(
     () => (subRedes.dados ? achatar(montarArvore(subRedes.dados)) : []),
     [subRedes.dados],
   )
+
+  // Com filtro, a árvore vira uma lista simples: os conectores perderiam o sentido.
+  const visiveis = useMemo(() => {
+    if (!termo) return linhas
+    return linhas.filter(({ subRede }) =>
+      [subRede.cidr, subRede.descricao, subRede.unidade, subRede.vlanNome, subRede.vlanNumero?.toString()]
+        .some((valor) => valor?.toLowerCase().includes(termo)))
+  }, [linhas, termo])
+
   const variasVrfs = new Set(subRedes.dados?.map((s) => s.vrfId)).size > 1
   const vrfSugeridaId = subRedes.dados?.[0]?.vrfId ?? null
 
@@ -42,19 +57,25 @@ export function PaginaDominio() {
     )
   }
 
+  const d = dominio.dados
+  const resumo = [
+    d.descricao,
+    subRedes.dados && `${subRedes.dados.length.toLocaleString('pt-BR')} sub-redes`,
+  ].filter(Boolean).join(' · ')
+
   return (
     <section>
+      <nav className="migalhas" aria-label="Localização">
+        <Link to="/dominios">Domínios</Link>
+        <span aria-hidden="true">›</span>
+        <span aria-current="page">{d.nome}</span>
+      </nav>
+
       <div className="cabecalho-pagina">
         <div>
-          <h1 className="titulo">{dominio.dados.nome}</h1>
-          {dominio.dados.descricao && <p className="subtitulo">{dominio.dados.descricao}</p>}
+          <h1 className="titulo">{d.nome}</h1>
+          {resumo && <p className="subtitulo">{resumo}</p>}
         </div>
-        {aba === 'sub-redes' && podeOperar && (
-          <button type="button" className="botao" onClick={() => setNovaSubRedeAberta(true)}>
-            <Plus size={16} aria-hidden="true" />
-            Nova sub-rede
-          </button>
-        )}
       </div>
 
       <nav className="abas" aria-label="Conteúdo do domínio">
@@ -75,17 +96,47 @@ export function PaginaDominio() {
       </nav>
 
       {aba === 'vlans' ? (
-        <AbaVlans dominio={dominio.dados} />
+        <AbaVlans dominio={d} />
       ) : (
         <>
+          <div className="comandos">
+            <div className="comandos__grupo">
+              {podeOperar && (
+                <button type="button" className="botao" onClick={() => setNovaSubRedeAberta(true)}>
+                  <Plus size={16} aria-hidden="true" />
+                  Nova sub-rede
+                </button>
+              )}
+              <button type="button" className="botao botao--sutil" onClick={subRedes.recarregar}>
+                <RefreshCw size={16} aria-hidden="true" />
+                Atualizar
+              </button>
+            </div>
+            {linhas.length > 0 && (
+              <>
+                <label htmlFor="filtro-sub-redes" className="visualmente-oculto">Filtrar sub-redes</label>
+                <input
+                  id="filtro-sub-redes"
+                  type="search"
+                  className="filtro-tabela"
+                  value={textoFiltro}
+                  onChange={(e) => setFiltro({ dominioId: id, texto: e.target.value })}
+                  placeholder="Filtrar por CIDR, descrição, VLAN ou unidade"
+                />
+              </>
+            )}
+          </div>
+
           {subRedes.erro && <p className="alerta" role="alert">{subRedes.erro}</p>}
 
           {subRedes.carregando && !subRedes.dados ? (
             <EsqueletoTabela />
           ) : linhas.length === 0 ? (
             <p className="vazio">
-              Nenhuma sub-rede neste domínio. Use "Nova sub-rede" para cadastrar a primeira.
+              Nenhuma sub-rede neste domínio.{podeOperar && ' Use "Nova sub-rede" para cadastrar a primeira.'}
             </p>
+          ) : visiveis.length === 0 ? (
+            <p className="vazio">Nenhuma sub-rede corresponde ao filtro "{textoFiltro}".</p>
           ) : (
             <div className="tabela-rolagem">
               <table className="tabela">
@@ -99,14 +150,14 @@ export function PaginaDominio() {
                   </tr>
                 </thead>
                 <tbody>
-                  {linhas.map(({ subRede, nivel, ultima, continuacoes }) => (
+                  {visiveis.map(({ subRede, nivel, ultima, continuacoes }) => (
                     <tr key={subRede.id}>
                       <td className="celula-arvore">
-                        <ConectorArvore nivel={nivel} ultima={ultima} continuacoes={continuacoes} />
+                        {!termo && <ConectorArvore nivel={nivel} ultima={ultima} continuacoes={continuacoes} />}
                         <Link
                           to={`/sub-redes/${subRede.id}`}
                           className="cidr"
-                          style={{ paddingLeft: `${nivel * 1.25}rem` }}
+                          style={{ paddingLeft: termo ? 0 : `${nivel * 1.25}rem` }}
                         >
                           <Cidr cidr={subRede.cidr} />
                         </Link>
@@ -138,7 +189,7 @@ export function PaginaDominio() {
 
       <DialogoNovaSubRede
         aberto={novaSubRedeAberta}
-        dominio={dominio.dados}
+        dominio={d}
         vrfSugeridaId={vrfSugeridaId}
         aoFechar={() => setNovaSubRedeAberta(false)}
         aoCriar={() => {
