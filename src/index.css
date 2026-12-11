@@ -2273,3 +2273,36 @@ a.cidr,
   color: var(--tinta-suave);
   font-variant-numeric: tabular-nums;
 }
+
+/* Exclusão */
+.botao--sutil-perigo,
+.botao--sutil-perigo svg {
+  color: var(--critico);
+}
+
+.exclusao__lista {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: var(--texto-p);
+}
+
+.exclusao__lista--bloqueio {
+  margin-top: 0.75rem;
+  color: var(--critico);
+}
+
+.exclusao__vlans {
+  margin: 0.5rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--tinta-suave);
+}
+
+.celula-detalhes {
+  min-width: 16rem;
+  font-size: 0.8125rem;
+  color: var(--tinta-suave);
+  white-space: pre-line;
+}

@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useNavigate } from 'react-router'
 import { Check, Copy, LocateFixed, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { api, mensagemDeErro } from '../api/cliente'
-import type { EnderecoIp, ProximoIp } from '../api/tipos'
+import type { EnderecoIp, ProximoIp, PreviaExclusaoSubRede } from '../api/tipos'
 import { BarraOcupacao } from '../components/BarraOcupacao'
 import { Cidr } from '../components/Cidr'
 import { DialogoConfirmacao } from '../components/DialogoConfirmacao'
@@ -11,10 +11,13 @@ import { EsqueletoTabela, EsqueletoTitulo } from '../components/Esqueleto'
 import { MapaEnderecos } from '../components/MapaEnderecos'
 import { SeloDominioVlan } from '../components/SeloDominioVlan'
 import { SeloStatus } from '../components/SeloStatus'
-import { useDefinirDominioAtual } from '../components/Layout'
+import { useDefinirDominioAtual, useRecarregarDominios } from '../components/Layout'
 import { formatarData } from '../formatar'
 import { useCarregar } from '../useCarregar'
 import { useSessao } from '../sessao'
+import { DialogoExclusao } from '../components/DialogoExclusao'
+
+
 
 interface EstadoDialogoIp {
   aberto: boolean
@@ -25,7 +28,11 @@ interface EstadoDialogoIp {
 const DIALOGO_FECHADO: EstadoDialogoIp = { aberto: false, ip: null, endereco: null }
 
 export function PaginaSubRede() {
-  const { podeOperar } = useSessao()
+  const { podeOperar, podeAdministrar } = useSessao()
+  const navegar = useNavigate()
+  const recarregarDominios = useRecarregarDominios()
+  const [excluindo, setExcluindo] = useState(false)
+  const [previa, setPrevia] = useState<PreviaExclusaoSubRede | null>(null)
   const { subRedeId } = useParams()
   const id = Number(subRedeId)
 
@@ -133,6 +140,17 @@ export function PaginaSubRede() {
     0n,
   )
 
+  async function abrirExclusao() {
+    setPrevia(null)
+    setExcluindo(true)
+    try {
+      setPrevia(await api.previaExclusaoSubRede(id))
+    } catch (e) {
+      setExcluindo(false)
+      setErroIps(mensagemDeErro(e))
+    }
+  }
+
   return (
     <section>
       <nav className="migalhas" aria-label="Localização">
@@ -178,6 +196,12 @@ export function PaginaSubRede() {
             <RefreshCw size={16} aria-hidden="true" />
             Atualizar
           </button>
+          {podeAdministrar && (
+            <button type="button" className="botao botao--sutil botao--sutil-perigo" onClick={abrirExclusao}>
+              <Trash2 size={16} aria-hidden="true" />
+              Excluir sub-rede
+            </button>
+          )}
         </div>
       </div>
 
@@ -411,6 +435,37 @@ export function PaginaSubRede() {
         aoConfirmar={excluirIp}
         aoFechar={() => setExclusao(null)}
       />
+
+      {excluindo && (
+        <DialogoExclusao
+          titulo={`Excluir a sub-rede ${s.cidr}`}
+          textoConfirmacao={s.cidr}
+          carregando={previa === null}
+          bloqueio={previa?.bloqueio ?? null}
+          consequencias={previa && (
+            <ul className="exclusao__lista">
+              <li>
+                {previa.ips === 0
+                  ? 'Nenhum endereço IP cadastrado nela.'
+                  : `${previa.ips.toLocaleString('pt-BR')} endereço(s) IP cadastrado(s).`}
+              </li>
+              {previa.filhas > 0 && (
+                <li>
+                  {previa.filhas} sub-rede(s) contida(s) passam para{' '}
+                  {previa.destinoFilhas ?? 'o topo da hierarquia'}.
+                </li>
+              )}
+              <li>A exclusão fica registrada no histórico, com o seu usuário.</li>
+            </ul>
+          )}
+          excluir={async (motivo) => {
+            await api.excluirSubRede(s.id, motivo)
+            recarregarDominios()
+            navegar(`/dominios/${s.dominioId}`)
+          }}
+          aoFechar={() => setExcluindo(false)}
+        />
+      )}
     </section>
   )
 }

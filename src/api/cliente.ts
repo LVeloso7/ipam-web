@@ -1,7 +1,7 @@
 import type {
   EnderecoIp, ProblemDetail, ProximoIp, Resumo, Dominio, SubRede, Vrf, ResultadoBusca, NovoDominio, NovaSubRede, Vlan,
   Usuario, DadosVlan, VlanPadrao, DadosIp, NovoIp, RegistroAuditoria, UsuarioIpam, Perfil, VlanResumo, DominioOcupacao, Qualidade,
-  Pendencias, TipoPendencia
+  Pendencias, TipoPendencia, RegistroExclusao, PreviaExclusaoSubRede, PreviaExclusaoDominio,
 } from './tipos'
 
 export class ErroApi extends Error {
@@ -213,12 +213,26 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ motivo }),
     }),
-    
   listarPendencias: (tipo: TipoPendencia, dominioId: number | null, pagina: number) => {
     const parametros = new URLSearchParams({ tipo, pagina: String(pagina) })
     if (dominioId !== null) parametros.set('dominioId', String(dominioId))
     return requisicao<Pendencias>(`/pendencias?${parametros}`)
   },
+
+  previaExclusaoSubRede: (id: number) =>
+    requisicao<PreviaExclusaoSubRede>(`/sub-redes/${id}/exclusao`),
+
+  excluirSubRede: (id: number, motivo: string | null) =>
+    requisicao<void>(`/sub-redes/${id}`, { method: 'DELETE', body: JSON.stringify({ motivo }) }),
+
+  previaExclusaoDominio: (id: number) =>
+    requisicao<PreviaExclusaoDominio>(`/dominios/${id}/exclusao`),
+
+  excluirDominio: (id: number, motivo: string | null) =>
+    requisicao<void>(`/dominios/${id}`, { method: 'DELETE', body: JSON.stringify({ motivo }) }),
+
+  listarAuditoriaExclusoes: () => requisicao<RegistroExclusao[]>('/auditoria/exclusoes'),
+
 }
 
 // Converte qualquer erro capturado numa mensagem para o usuário.

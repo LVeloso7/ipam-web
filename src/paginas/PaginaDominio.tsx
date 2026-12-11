@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
-import { Plus, RefreshCw } from 'lucide-react'
-import { api } from '../api/cliente'
+import { Link, useParams, useSearchParams, useNavigate } from 'react-router'
+import { Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { api, mensagemDeErro } from '../api/cliente'
 import { achatar, montarArvore } from '../arvore'
 import { AbaVlans } from '../components/AbaVlans'
 import { BarraOcupacao } from '../components/BarraOcupacao'
@@ -12,6 +12,9 @@ import { EsqueletoTabela, EsqueletoTitulo } from '../components/Esqueleto'
 import { SeloDominioVlan } from '../components/SeloDominioVlan'
 import { useCarregar } from '../useCarregar'
 import { useSessao } from '../sessao'
+import type { PreviaExclusaoDominio } from '../api/tipos'
+import { DialogoExclusao } from '../components/DialogoExclusao'
+import { useRecarregarDominios } from '../components/Layout'
 
 export function PaginaDominio() {
   const { dominioId } = useParams()
@@ -19,7 +22,12 @@ export function PaginaDominio() {
   const [parametros] = useSearchParams()
   const aba = parametros.get('aba') === 'vlans' ? 'vlans' : 'sub-redes'
 
-  const { podeOperar } = useSessao()
+  const { podeOperar, podeAdministrar } = useSessao()
+  const navegar = useNavigate()
+  const recarregarDominios = useRecarregarDominios()
+  const [excluindo, setExcluindo] = useState(false)
+  const [previa, setPrevia] = useState<PreviaExclusaoDominio | null>(null)
+  const [erroExclusao, setErroExclusao] = useState<string | null>(null)
 
   const dominio = useCarregar(() => api.buscarDominio(id), [id])
   const subRedes = useCarregar(() => api.listarSubRedesDaDominio(id), [id])
@@ -63,6 +71,18 @@ export function PaginaDominio() {
     subRedes.dados && `${subRedes.dados.length.toLocaleString('pt-BR')} sub-redes`,
   ].filter(Boolean).join(' · ')
 
+  async function abrirExclusao() {
+    setPrevia(null)
+    setErroExclusao(null)
+    setExcluindo(true)
+    try {
+      setPrevia(await api.previaExclusaoDominio(id))
+    } catch (e) {
+      setExcluindo(false)
+      setErroExclusao(mensagemDeErro(e))
+    }
+  }
+
   return (
     <section>
       <nav className="migalhas" aria-label="Localização">
@@ -76,7 +96,14 @@ export function PaginaDominio() {
           <h1 className="titulo">{d.nome}</h1>
           {resumo && <p className="subtitulo">{resumo}</p>}
         </div>
+        {podeAdministrar && (
+          <button type="button" className="botao botao--sutil botao--sutil-perigo" onClick={abrirExclusao}>
+            <Trash2 size={16} aria-hidden="true" />
+            Excluir domínio
+          </button>
+        )}
       </div>
+      {erroExclusao && <p className="alerta" role="alert">{erroExclusao}</p>}
 
       <nav className="abas" aria-label="Conteúdo do domínio">
         <Link
@@ -195,8 +222,48 @@ export function PaginaDominio() {
         aoCriar={() => {
           setNovaSubRedeAberta(false)
           subRedes.recarregar()
+          recarregarDominios()
         }}
       />
+      {excluindo && (
+        <DialogoExclusao
+          titulo={`Excluir o domínio ${d.nome}`}
+          textoConfirmacao={d.nome}
+          carregando={previa === null}
+          bloqueio={previa?.bloqueio ?? null}
+          consequencias={previa && (
+            <>
+              <ul className="exclusao__lista">
+                <li>
+                  {previa.subRedes === 0
+                    ? 'Nenhuma sub-rede.'
+                    : `${previa.subRedes.toLocaleString('pt-BR')} sub-rede(s).`}
+                </li>
+                <li>
+                  {previa.vlans.length === 0
+                    ? 'Nenhuma VLAN.'
+                    : `${previa.vlans.length} VLAN(s) serão excluída(s) junto.`}
+                </li>
+                <li>A exclusão fica registrada no histórico, com o seu usuário.</li>
+              </ul>
+              {previa.vlans.length > 0 && previa.vlansEmUsoExterno.length === 0 && (
+                <p className="exclusao__vlans">{previa.vlans.join(' · ')}</p>
+              )}
+              {previa.vlansEmUsoExterno.length > 0 && (
+                <ul className="exclusao__lista exclusao__lista--bloqueio">
+                  {previa.vlansEmUsoExterno.map((v) => <li key={v}>{v}</li>)}
+                </ul>
+              )}
+            </>
+          )}
+          excluir={async (motivo) => {
+            await api.excluirDominio(d.id, motivo)
+            recarregarDominios()
+            navegar('/dominios')
+          }}
+          aoFechar={() => setExcluindo(false)}
+        />
+      )}
     </section>
   )
 }

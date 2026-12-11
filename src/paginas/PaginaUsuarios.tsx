@@ -35,7 +35,8 @@ function rotuloValor(valor: string | null): string {
 export function PaginaUsuarios() {
   const { usuario: eu, podeAdministrar } = useSessao()
   const [parametros] = useSearchParams()
-  const aba = parametros.get('aba') === 'historico' ? 'historico' : 'usuarios'
+  const abaUrl = parametros.get('aba')
+  const aba = abaUrl === 'historico' || abaUrl === 'exclusoes' ? abaUrl : 'usuarios'
 
   const usuarios = useCarregar(
     () => (podeAdministrar ? api.listarUsuarios() : Promise.resolve([])),
@@ -43,6 +44,10 @@ export function PaginaUsuarios() {
   )
   const historico = useCarregar(
     () => (podeAdministrar && aba === 'historico' ? api.listarAuditoriaAcesso() : Promise.resolve([])),
+    [podeAdministrar, aba],
+  )
+  const exclusoes = useCarregar(
+    () => (podeAdministrar && aba === 'exclusoes' ? api.listarAuditoriaExclusoes() : Promise.resolve([])),
     [podeAdministrar, aba],
   )
 
@@ -79,7 +84,7 @@ export function PaginaUsuarios() {
     <section>
       <div className="cabecalho-pagina">
         <div>
-          <h1 className="titulo">Usuários</h1>
+          <h1 className="titulo">Administração</h1>
         </div>
       </div>
 
@@ -91,18 +96,27 @@ export function PaginaUsuarios() {
         >
           Usuários
         </Link>
+
         <Link
           to="?aba=historico"
           className={aba === 'historico' ? 'aba aba--ativa' : 'aba'}
           aria-current={aba === 'historico' ? 'page' : undefined}
         >
-          Histórico
+          Histórico de acessos
+        </Link>
+
+        <Link
+          to="?aba=exclusoes"
+          className={aba === 'exclusoes' ? 'aba aba--ativa' : 'aba'}
+          aria-current={aba === 'exclusoes' ? 'page' : undefined}
+        >
+          Exclusões
         </Link>
       </nav>
 
       {aviso && <p className="aviso" role="status">{aviso}</p>}
 
-      {aba === 'usuarios' ? (
+            {aba === 'usuarios' ? (
         <>
           {usuarios.erro && <p className="alerta" role="alert">{usuarios.erro}</p>}
           <div className="tabela-rolagem">
@@ -179,7 +193,7 @@ export function PaginaUsuarios() {
             Uma pessoa aparece aqui depois do primeiro acesso, sempre com o perfil Leitura.
           </p>
         </>
-      ) : (
+      ) : aba === 'historico' ? (
         <>
           {historico.erro && <p className="alerta" role="alert">{historico.erro}</p>}
           {historico.carregando && !historico.dados ? (
@@ -217,6 +231,43 @@ export function PaginaUsuarios() {
             </div>
           )}
           <p className="nota">Exibe os 200 registros mais recentes. O histórico não pode ser alterado.</p>
+        </>
+      ) : (
+        <>
+          {exclusoes.erro && <p className="alerta" role="alert">{exclusoes.erro}</p>}
+          {exclusoes.carregando && !exclusoes.dados ? (
+            <EsqueletoTabela colunas={6} />
+          ) : exclusoes.dados && exclusoes.dados.length === 0 ? (
+            <p className="vazio">Nenhuma exclusão registrada.</p>
+          ) : (
+            <div className="tabela-rolagem">
+              <table className="tabela">
+                <thead>
+                  <tr>
+                    <th scope="col">Data</th>
+                    <th scope="col">Tipo</th>
+                    <th scope="col">Item</th>
+                    <th scope="col">Como era</th>
+                    <th scope="col">Feita por</th>
+                    <th scope="col">Motivo</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(exclusoes.dados ?? []).map((r) => (
+                    <tr key={r.id}>
+                      <td className="numerico">{formatarData(r.ocorridoEm)}</td>
+                      <td>{r.tipo === 'DOMINIO' ? 'Domínio' : 'Sub-rede'}</td>
+                      <td className="numerico">{r.identificacao}</td>
+                      <td className="celula-detalhes">{r.detalhes ?? '—'}</td>
+                      <td>{r.autor}</td>
+                      <td>{r.motivo ?? '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className="nota">Exibe as 200 exclusões mais recentes. O histórico não pode ser alterado.</p>
         </>
       )}
 

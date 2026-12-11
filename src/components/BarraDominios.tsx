@@ -13,8 +13,8 @@ function faixa(percentual: number) {
   return 'normal'
 }
 
-export function BarraDominios({ dominioAtual }: { dominioAtual: number | null }) {
-  const dominios = useCarregar(() => api.ocupacaoPorDominio(), [])
+export function BarraDominios({ dominioAtual, versao }: { dominioAtual: number | null ; versao: number}) {
+  const dominios = useCarregar(() => api.ocupacaoPorDominio(), [versao])
   const { podeAdministrar } = useSessao()
   const navegar = useNavigate()
   const [filtro, setFiltro] = useState('')

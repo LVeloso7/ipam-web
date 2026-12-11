@@ -218,3 +218,33 @@ export interface Pendencias {
   subRedes: SubRede[]
   ips: EnderecoIp[]
 }
+
+export interface PreviaExclusaoSubRede {
+  cidr: string
+  ips: number
+  filhas: number
+  destinoFilhas: string | null
+  podeExcluir: boolean
+  bloqueio: string | null
+}
+
+export interface PreviaExclusaoDominio {
+  nome: string
+  subRedes: number
+  vlans: string[]
+  vlansEmUsoExterno: string[]
+  podeExcluir: boolean
+  bloqueio: string | null
+}
+
+export type TipoExclusao = 'DOMINIO' | 'SUB_REDE'
+
+export interface RegistroExclusao {
+  id: number
+  ocorridoEm: string
+  autor: string
+  tipo: TipoExclusao
+  identificacao: string
+  detalhes: string | null
+  motivo: string | null
+}

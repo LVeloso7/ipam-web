@@ -7,6 +7,7 @@ import { BarraDominios } from './BarraDominios'
 
 interface ContextoLayout {
   definirDominioAtual: (id: number | null) => void
+  recarregarDominios: () => void
 }
 
 // Páginas fora da rota /dominios/:id (como a da sub-rede) usam isto para
@@ -17,6 +18,9 @@ export function useDefinirDominioAtual(id: number | null | undefined) {
     definirDominioAtual(id ?? null)
     return () => definirDominioAtual(null)
   }, [id, definirDominioAtual])
+}
+export function useRecarregarDominios() {
+  return useOutletContext<ContextoLayout>().recarregarDominios
 }
 
 const classeSecao = ({ isActive }: { isActive: boolean }) =>
@@ -29,6 +33,7 @@ export function Layout() {
   const { usuario, perfil, podeAdministrar, sair } = useSessao()
   const [termo, setTermo] = useState('')
   const [dominioAtual, setDominioAtual] = useState<number | null>(null)
+  const [versaoDominios, setVersaoDominios] = useState(0)
 
   // A lista de domínios só aparece onde ajuda a navegar entre eles.
   const naSecaoDominios = pathname.startsWith('/dominios') || pathname.startsWith('/sub-redes')
@@ -48,7 +53,10 @@ export function Layout() {
   }, [pathname])
 
   const proximoTema = tema === 'claro' ? 'escuro' : 'claro'
-  const contexto: ContextoLayout = { definirDominioAtual: setDominioAtual }
+    const contexto: ContextoLayout = {
+    definirDominioAtual: setDominioAtual,
+    recarregarDominios: () => setVersaoDominios((v) => v + 1),
+  }
 
   return (
     <div className="app">
@@ -120,7 +128,7 @@ export function Layout() {
       </header>
 
       <div className="corpo">
-        {naSecaoDominios && <BarraDominios dominioAtual={dominioAtual} />}
+        {naSecaoDominios && <BarraDominios dominioAtual={dominioAtual} versao={versaoDominios} />}
         <main className="painel" ref={principalRef}>
           <Outlet context={contexto} />
         </main>
