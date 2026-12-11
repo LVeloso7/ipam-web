@@ -7,7 +7,7 @@ import { useCarregar } from '../useCarregar'
 
 export function PaginaPainel() {
   const resumo = useCarregar(() => api.resumo(), [])
-  const dominios = useCarregar(() => api.ocupacaoPorDominio(), [])
+
   const qualidade = useCarregar(() => api.qualidade(), [])
   const criticas = useCarregar(() => api.listarCriticas(), [])
 
@@ -21,15 +21,13 @@ export function PaginaPainel() {
     : []
 
   // Os mais ocupados primeiro: é o que pede atenção.
-  const porOcupacao = [...(dominios.dados ?? [])]
-    .sort((a, b) => b.ocupacao.percentual - a.ocupacao.percentual)
 
   return (
     <section>
       <div className="cabecalho-pagina">
         <div>
           <h1 className="titulo">Painel</h1>
-          <p className="subtitulo">Capacidade e qualidade do endereçamento cadastrado.</p>
+          <p className="subtitulo">Redes que pedem atenção e pendências de cadastro.</p>
         </div>
       </div>
 
@@ -45,34 +43,42 @@ export function PaginaPainel() {
       </dl>
 
       <div className="painel-grade">
-        <section className="quadro quadro--largo" aria-labelledby="titulo-ocupacao">
+
+        <section className="quadro quadro--largo" aria-labelledby="titulo-criticas">
           <div className="quadro__cabecalho">
-            <h2 id="titulo-ocupacao" className="quadro__titulo">Ocupação por domínio</h2>
-            <span className="quadro__nota">Somente IPv4</span>
+            <h2 id="titulo-criticas" className="quadro__titulo">Sub-redes acima de 85% de ocupação</h2>
+            {criticas.dados && (
+              <span className="quadro__nota">{criticas.dados.length.toLocaleString('pt-BR')} sub-redes</span>
+            )}
           </div>
-          {dominios.erro && <p className="alerta" role="alert">{dominios.erro}</p>}
-          {dominios.dados && (
+
+          {criticas.erro && <p className="alerta" role="alert">{criticas.erro}</p>}
+          {criticas.dados && criticas.dados.length === 0 && (
+            <p className="vazio">Nenhuma sub-rede acima do limite no momento.</p>
+          )}
+
+          {criticas.dados && criticas.dados.length > 0 && (
             <div className="tabela-rolagem tabela-rolagem--embutida">
               <table className="tabela">
                 <thead>
                   <tr>
+                    <th scope="col">Sub-rede</th>
                     <th scope="col">Domínio</th>
-                    <th scope="col" className="numerico">Sub-redes</th>
-                    <th scope="col" className="numerico">IPs</th>
+                    <th scope="col">Descrição</th>
                     <th scope="col">Ocupação</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {porOcupacao.map((d) => (
-                    <tr key={d.dominioId}>
-                      <td><Link to={`/dominios/${d.dominioId}`}>{d.nome}</Link></td>
-                      <td className="numerico">{d.subRedes.toLocaleString('pt-BR')}</td>
-                      <td className="numerico">{d.enderecosIp.toLocaleString('pt-BR')}</td>
+                  {criticas.dados.map((s) => (
+                    <tr key={s.id}>
                       <td>
-                        {d.ocupacao.total === '0'
-                          ? <span className="vazio">Sem sub-redes IPv4</span>
-                          : <BarraOcupacao ocupacao={d.ocupacao} />}
+                        <Link to={`/sub-redes/${s.id}`} className="cidr">
+                          <Cidr cidr={s.cidr} />
+                        </Link>
                       </td>
+                      <td><Link to={`/dominios/${s.dominioId}`}>{s.dominioNome}</Link></td>
+                      <td>{s.descricao ?? '—'}</td>
+                      <td><BarraOcupacao ocupacao={s.ocupacao} /></td>
                     </tr>
                   ))}
                 </tbody>
@@ -108,49 +114,6 @@ export function PaginaPainel() {
           )}
         </section>
       </div>
-
-      <section className="quadro" aria-labelledby="titulo-criticas">
-        <div className="quadro__cabecalho">
-          <h2 id="titulo-criticas" className="quadro__titulo">Sub-redes acima de 85% de ocupação</h2>
-          {criticas.dados && (
-            <span className="quadro__nota">{criticas.dados.length.toLocaleString('pt-BR')} sub-redes</span>
-          )}
-        </div>
-
-        {criticas.erro && <p className="alerta" role="alert">{criticas.erro}</p>}
-        {criticas.dados && criticas.dados.length === 0 && (
-          <p className="vazio">Nenhuma sub-rede acima do limite no momento.</p>
-        )}
-
-        {criticas.dados && criticas.dados.length > 0 && (
-          <div className="tabela-rolagem tabela-rolagem--embutida">
-            <table className="tabela">
-              <thead>
-                <tr>
-                  <th scope="col">Sub-rede</th>
-                  <th scope="col">Domínio</th>
-                  <th scope="col">Descrição</th>
-                  <th scope="col">Ocupação</th>
-                </tr>
-              </thead>
-              <tbody>
-                {criticas.dados.map((s) => (
-                  <tr key={s.id}>
-                    <td>
-                      <Link to={`/sub-redes/${s.id}`} className="cidr">
-                        <Cidr cidr={s.cidr} />
-                      </Link>
-                    </td>
-                    <td><Link to={`/dominios/${s.dominioId}`}>{s.dominioNome}</Link></td>
-                    <td>{s.descricao ?? '—'}</td>
-                    <td><BarraOcupacao ocupacao={s.ocupacao} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
     </section>
   )
 }

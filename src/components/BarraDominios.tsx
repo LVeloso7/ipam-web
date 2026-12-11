@@ -7,13 +7,8 @@ import { useCarregar } from '../useCarregar'
 import { DialogoNovoDominio } from './DialogoNovoDominio'
 
 // Mesmas faixas das marcas de escala da barra de ocupação (70% e 85%).
-function faixa(percentual: number) {
-  if (percentual >= 85) return 'critico'
-  if (percentual >= 70) return 'atencao'
-  return 'normal'
-}
 
-export function BarraDominios({ dominioAtual, versao }: { dominioAtual: number | null ; versao: number}) {
+export function BarraDominios({ dominioAtual, versao }: { dominioAtual: number | null; versao: number }) {
   const dominios = useCarregar(() => api.ocupacaoPorDominio(), [versao])
   const { podeAdministrar } = useSessao()
   const navegar = useNavigate()
@@ -62,8 +57,6 @@ export function BarraDominios({ dominioAtual, versao }: { dominioAtual: number |
       <nav aria-label="Lista de domínios">
         <ul className="dominios">
           {visiveis.map((dominio) => {
-            const percentual = dominio.ocupacao.percentual
-            const temIpv4 = dominio.ocupacao.total !== '0'
             return (
               <li key={dominio.dominioId}>
                 <NavLink
@@ -73,19 +66,6 @@ export function BarraDominios({ dominioAtual, versao }: { dominioAtual: number |
                   title={dominio.nome}
                 >
                   <span className="dominio__nome">{dominio.nome}</span>
-                  {temIpv4 && (
-                    <span className="dominio__ocupacao">
-                      <span className="dominio__trilho" aria-hidden="true">
-                        <span
-                          className={`dominio__preenchimento dominio__preenchimento--${faixa(percentual)}`}
-                          style={{ width: `${Math.min(percentual, 100)}%` }}
-                        />
-                      </span>
-                      <span className="dominio__percentual">
-                        {percentual > 0 && percentual < 1 ? '<1' : Math.round(percentual)}%                        <span className="visualmente-oculto"> ocupado</span>
-                      </span>
-                    </span>
-                  )}
                 </NavLink>
               </li>
             )
