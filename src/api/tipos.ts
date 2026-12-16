@@ -29,9 +29,8 @@ export interface SubRede {
   vlanId: number | null
   vlanNumero: number | null
   vlanNome: string | null
-  vlanDominioId: number | null;
-  vlanDominioNome: string | null;
-  unidade: string | null
+  vlanDominioId: number | null
+  vlanDominioNome: string | null
   descricao: string | null
   criadoEm: string
   criadoPor: string
@@ -40,10 +39,13 @@ export interface SubRede {
 
 export type StatusIp = 'EM_USO' | 'RESERVADO' | 'DHCP'
 
+// MANUAL: cadastrado ou revisado por uma pessoa. DESCOBERTO: cadastrado pela coleta.
+export type OrigemIp = 'MANUAL' | 'DESCOBERTO'
+
 export interface EnderecoIp {
   id: number
   vrfId: number
-  vrfNome: String
+  vrfNome: string
   subRedeId: number
   subRedeCidr: string
   endereco: string
@@ -57,6 +59,7 @@ export interface EnderecoIp {
   atualizadoPor: string | null
   gateway: boolean
   responsavel: string | null
+  origem: OrigemIp
 }
 
 export interface ProximoIp {
@@ -134,7 +137,6 @@ export interface NovaSubRede {
   dominioId: number
   cidr: string
   vlanId: number | null
-  unidade: string | null
   descricao: string | null
 }
 
@@ -200,6 +202,9 @@ export interface Qualidade {
   ipsSemResponsavel: number
   ipsParaRevisar: number
   subRedesSemIps: number
+  ipsNuncaVistos: number
+  ipsSemAtividade: number
+  ipsDescobertos: number
 }
 
 export type TipoPendencia =
@@ -209,6 +214,20 @@ export type TipoPendencia =
   | 'IPS_SEM_HOSTNAME'
   | 'IPS_SEM_RESPONSAVEL'
   | 'IPS_PARA_REVISAR'
+  | 'IPS_NUNCA_VISTOS'
+  | 'IPS_SEM_ATIVIDADE'
+  | 'IPS_DESCOBERTOS'
+
+// IP visto no tráfego, dentro de uma sub-rede, sem cadastro no IPAM.
+export interface AtivoNaoCadastrado {
+  endereco: string
+  ultimoVisto: string
+  sessoes: number
+  macs: string[]
+  tiposDispositivo: string[]
+  subRedeId: number
+  subRedeCidr: string
+}
 
 export interface Pendencias {
   tipo: TipoPendencia
@@ -217,6 +236,7 @@ export interface Pendencias {
   tamanhoPagina: number
   subRedes: SubRede[]
   ips: EnderecoIp[]
+  ativos: AtivoNaoCadastrado[]
 }
 
 export interface PreviaExclusaoSubRede {
@@ -247,4 +267,48 @@ export interface RegistroExclusao {
   identificacao: string
   detalhes: string | null
   motivo: string | null
+}
+
+// ---------------------------------------------------------------
+// Atividade no tráfego (FortiAnalyzer)
+// ---------------------------------------------------------------
+
+export type OrigemColeta = 'AGENDADA' | 'SOB_DEMANDA'
+export type SituacaoColeta = 'EM_ANDAMENTO' | 'CONCLUIDA' | 'FALHOU'
+
+// Campos opcionais: o backend omite os nulos. Quem pediu e o erro técnico
+// só chegam para a Administração.
+export interface Coleta {
+  id: number
+  origem: OrigemColeta
+  situacao: SituacaoColeta
+  faixa?: string
+  janelaInicio: string
+  janelaFim: string
+  iniciadaEm: string
+  concluidaEm?: string
+  consultas: number
+  ipsRegistrados: number
+  ipsDescobertos: number
+  ipsExpirados: number
+  solicitadaPor?: string
+  erro?: string
+}
+
+export interface AtividadeIp {
+  endereco: string
+  primeiroVisto: string
+  ultimoVisto: string
+  sessoes: number
+  hostname: string | null
+  macs: string[]
+  tiposDispositivo: string[]
+}
+
+export interface AtividadeSubRede {
+  coletaHabilitada: boolean
+  ultimaColeta: Coleta | null
+  coletaEmAndamento: number | null
+  atualizacaoLiberadaEm: string | null
+  ips: AtividadeIp[]
 }

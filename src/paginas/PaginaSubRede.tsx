@@ -3,7 +3,9 @@ import { Link, useParams, useNavigate } from 'react-router'
 import { Check, Copy, LocateFixed, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { api, mensagemDeErro } from '../api/cliente'
 import type { EnderecoIp, ProximoIp, PreviaExclusaoSubRede } from '../api/tipos'
+import { ehMonitoravel, tempoRelativo, useAgora } from '../atividade'
 import { BarraOcupacao } from '../components/BarraOcupacao'
+import { BlocoAtividade } from '../components/BlocoAtividade'
 import { Cidr } from '../components/Cidr'
 import { DialogoConfirmacao } from '../components/DialogoConfirmacao'
 import { DialogoIp } from '../components/DialogoIp'
@@ -16,8 +18,6 @@ import { formatarData } from '../formatar'
 import { useCarregar } from '../useCarregar'
 import { useSessao } from '../sessao'
 import { DialogoExclusao } from '../components/DialogoExclusao'
-
-
 
 interface EstadoDialogoIp {
   aberto: boolean
@@ -41,6 +41,15 @@ export function PaginaSubRede() {
 
   const ips = useCarregar(() => api.listarIpsDaSubRede(id), [id])
   const filhas = useCarregar(() => api.listarFilhas(id), [id])
+  const atividade = useCarregar(() => api.atividadeDaSubRede(id), [id])
+  const agora = useAgora(60_000)
+
+  // Endereço → atividade, para preencher as colunas da tabela sem buscar um a um.
+  const vistos = useMemo(
+    () => new Map((atividade.dados?.ips ?? []).map((a) => [a.endereco, a])),
+    [atividade.dados],
+  )
+  const haColeta = atividade.dados?.ultimaColeta != null
 
   const paiId = subRede.dados?.paiId ?? null
   const pai = useCarregar(
@@ -93,6 +102,7 @@ export function PaginaSubRede() {
     subRede.recarregar()
     ips.recarregar()
     filhas.recarregar()
+    atividade.recarregar()
   }
 
   function aposSalvar(salvo: EnderecoIp, eraEdicao: boolean) {
@@ -121,6 +131,28 @@ export function PaginaSubRede() {
     } finally {
       setExclusao(null)
     }
+  }
+
+  // Visto por último e sessões. "Nunca visto" só quando a coleta procura esse IP:
+  // gateway, reservado, IPv6 e IPs fora das faixas coletadas ficam com "—".
+  function celulasAtividade(ip: EnderecoIp) {
+    const visto = vistos.get(ip.endereco)
+    if (visto) {
+      return (
+        <>
+          <td className="celula-data" title={formatarData(visto.ultimoVisto)}>
+            {tempoRelativo(visto.ultimoVisto, agora)}
+          </td>
+          <td className="numerico">{visto.sessoes.toLocaleString('pt-BR')}</td>
+        </>
+      )
+    }
+    return (
+      <>
+        <td>{haColeta && ehMonitoravel(ip) ? <span className="selo selo--nunca">Nunca visto</span> : '—'}</td>
+        <td className="numerico">—</td>
+      </>
+    )
   }
 
   if (subRede.erro) return <p className="alerta" role="alert">{subRede.erro}</p>
@@ -254,10 +286,6 @@ export function PaginaSubRede() {
             <dd>{s.vrfNome}</dd>
           </div>
           <div>
-            <dt>Unidade</dt>
-            <dd>{s.unidade ?? 'Não informada'}</dd>
-          </div>
-          <div>
             <dt>Cadastrada</dt>
             <dd>{formatarData(s.criadoEm)} por {s.criadoPor}</dd>
           </div>
@@ -346,6 +374,8 @@ export function PaginaSubRede() {
                   <th scope="col">Hostname</th>
                   <th scope="col">MAC</th>
                   <th scope="col">Status</th>
+                  <th scope="col">Visto por último</th>
+                  <th scope="col">Sessões</th>
                   <th scope="col">Responsável</th>
                   <th scope="col">Descrição</th>
                   <th scope="col">Última alteração</th>
@@ -358,10 +388,19 @@ export function PaginaSubRede() {
                     <td className="numerico">
                       {ip.endereco}
                       {ip.gateway && <span className="selo selo--gateway">Gateway</span>}
+                      {ip.origem === 'DESCOBERTO' && (
+                        <span
+                          className="selo selo--descoberto"
+                          title="Cadastrado pela coleta. Edite para torná-lo permanente; sem tráfego por 30 dias, sai sozinho."
+                        >
+                          Descoberto
+                        </span>
+                      )}
                     </td>
                     <td>{ip.hostname ?? '—'}</td>
                     <td className="numerico">{ip.mac ?? '—'}</td>
                     <td><SeloStatus status={ip.status} /></td>
+                    {celulasAtividade(ip)}
                     <td>{ip.responsavel ?? '—'}</td>
                     <td className="celula-descricao">{ip.descricao ?? '—'}</td>
                     <td className="celula-data">
@@ -396,6 +435,17 @@ export function PaginaSubRede() {
           </div>
         )}
       </div>
+
+      <BlocoAtividade
+        subRedeId={s.id}
+        cidr={s.cidr}
+        atividade={atividade.dados ?? null}
+        erro={atividade.erro ?? null}
+        ipsCadastrados={ips.dados ?? null}
+        podeOperar={podeOperar}
+        aoCadastrar={(endereco) => setDialogoIp({ aberto: true, ip: null, endereco })}
+        aoAtualizar={() => atividade.recarregar()}
+      />
 
       <details className="bloco bloco--recolhivel" open>
         <summary className="bloco__titulo">Mapa de endereços</summary>

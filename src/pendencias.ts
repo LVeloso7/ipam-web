@@ -37,6 +37,21 @@ export const PENDENCIAS: Record<TipoPendencia, InfoPendencia> = {
     explicacao: 'Hostnames do phpIPAM fora do padrão, guardados na descrição.',
     campo: 'ipsParaRevisar',
   },
+  IPS_DESCOBERTOS: {
+    rotulo: 'IPs descobertos para revisar',
+    explicacao: 'Cadastrados pela coleta. Edite para torná-los permanentes; sem tráfego por 30 dias, saem sozinhos.',
+    campo: 'ipsDescobertos',
+  },
+  IPS_NUNCA_VISTOS: {
+    rotulo: 'IPs nunca vistos no tráfego',
+    explicacao: 'Cadastrados e nunca encontrados pela coleta. Não contam gateways nem reservados.',
+    campo: 'ipsNuncaVistos',
+  },
+  IPS_SEM_ATIVIDADE: {
+    rotulo: 'IPs sem atividade há mais de 30 dias',
+    explicacao: 'Já apareceram no tráfego, mas não no último mês. Podem estar livres.',
+    campo: 'ipsSemAtividade',
+  },
 }
 
 export const ORDEM_PENDENCIAS = Object.keys(PENDENCIAS) as TipoPendencia[]

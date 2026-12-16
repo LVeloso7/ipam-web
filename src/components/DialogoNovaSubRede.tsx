@@ -32,7 +32,6 @@ export function DialogoNovaSubRede({ aberto, dominio, vrfSugeridaId, aoFechar, a
   const [vrfId, setVrfId] = useState('')
   const [cidr, setCidr] = useState('')
   const [vlanId, setVlanId] = useState('')
-  const [unidade, setUnidade] = useState('')
   const [descricao, setDescricao] = useState('')
   const [erros, setErros] = useState<Record<string, string>>({})
   const [erroGeral, setErroGeral] = useState<string | null>(null)
@@ -45,7 +44,6 @@ export function DialogoNovaSubRede({ aberto, dominio, vrfSugeridaId, aoFechar, a
     setVrfId('')
     setCidr('')
     setVlanId('')
-    setUnidade('')
     setDescricao('')
     setErros({})
     setErroGeral(null)
@@ -66,7 +64,6 @@ export function DialogoNovaSubRede({ aberto, dominio, vrfSugeridaId, aoFechar, a
         dominioId: dominio.id,
         cidr,
         vlanId: vlanId ? Number(vlanId) : null,
-        unidade: unidade.trim() || null,
         descricao: descricao.trim() || null,
       })
       limpar()
@@ -134,17 +131,6 @@ export function DialogoNovaSubRede({ aberto, dominio, vrfSugeridaId, aoFechar, a
             aoMudar={setVlanId}
             erro={erros.vlanId}
           />
-
-          <Campo id={`${id}-unidade`} rotulo="Unidade" erro={erros.unidade}>
-            <input
-              id={`${id}-unidade`}
-              value={unidade}
-              onChange={(e) => setUnidade(e.target.value)}
-              maxLength={100}
-              aria-invalid={Boolean(erros.unidade)}
-              aria-describedby={`${id}-unidade-mensagem`}
-            />
-          </Campo>
         </div>
 
         <Campo

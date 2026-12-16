@@ -2266,4 +2266,25 @@ a.cidr,
   font-size: 0.8125rem;
   color: var(--tinta-suave);
   white-space: pre-line;
+}/* F3: atividade no tráfego */
+
+/* "Nunca visto": tracejado, para não parecer um status do cadastro. */
+.selo--nunca {
+  background: transparent;
+  border: 1px dashed var(--linha-campo);
+  color: var(--tinta);
+  opacity: 0.85;
+}
+
+/* Subtítulo dentro de um bloco (ex.: "Vistos no tráfego, sem cadastro"). */
+.bloco__titulo--secundario {
+  font-size: 0.95rem;
+  margin-top: 1rem;
+}
+
+/* F4.1: IP cadastrado pela coleta, ainda não revisado por uma pessoa. */
+.selo--descoberto {
+  background: transparent;
+  border: 1px solid var(--acento);
+  color: var(--acento-texto);
 }

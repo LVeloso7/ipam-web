@@ -34,9 +34,14 @@ export function useSessao(): ContextoSessao {
 // undefined = verificando; null = sem sessão; objeto = usuário logado
 export function ProvedorSessao({ children }: { children: ReactNode }) {
   const [usuario, setUsuario] = useState<Usuario | null | undefined>(undefined)
+  // Por que a sessão terminou, quando foi o servidor que recusou o acesso.
+  const [motivoSaida, setMotivoSaida] = useState<string | null>(null)
 
   useEffect(() => {
-    definirAoExpirarSessao(() => setUsuario(null))
+    definirAoExpirarSessao((motivo) => {
+      setMotivoSaida(motivo)
+      setUsuario(null)
+    })
     definirAoNegarPerfil(() => {
       api.sessao().then(setUsuario).catch(() => setUsuario(null))
     })
@@ -61,6 +66,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   const entrar = useCallback((logado: Usuario) => {
     // A sessão mudou: um token antigo, se houver, não vale mais.
     descartarTokenCsrf()
+    setMotivoSaida(null)
     setUsuario(logado)
   }, [])
 
@@ -69,12 +75,13 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
       await api.sair()
     } finally {
       descartarTokenCsrf()
+      setMotivoSaida(null)
       setUsuario(null)
     }
   }, [])
 
   if (usuario === undefined) return null
-  if (usuario === null) return <PaginaLogin aoEntrar={entrar} />
+  if (usuario === null) return <PaginaLogin aoEntrar={entrar} aviso={motivoSaida} />
 
   const valor: ContextoSessao = {
     usuario: usuario.usuario,

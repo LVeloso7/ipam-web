@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { ShieldCheck, UserCheck, UserX } from 'lucide-react'
+import { ShieldCheck, UserCheck, UserPlus, UserX } from 'lucide-react'
 import { api } from '../api/cliente'
-import type { AcaoAuditoria, Perfil, UsuarioIpam } from '../api/tipos'
+import type { AcaoAuditoria, Coleta, Perfil, SituacaoColeta, UsuarioIpam } from '../api/tipos'
 import { DialogoAcessoUsuario } from '../components/DialogoAcessoUsuario'
 import { EsqueletoTabela, EsqueletoTitulo } from '../components/Esqueleto'
 import { formatarData } from '../formatar'
@@ -10,18 +10,36 @@ import { ROTULOS_PERFIL, useSessao } from '../sessao'
 import { useCarregar } from '../useCarregar'
 
 type TipoAcao = 'perfil' | 'desativar' | 'reativar'
+type Aba = 'usuarios' | 'historico' | 'exclusoes' | 'coletas'
 
 interface AcaoAberta {
   tipo: TipoAcao
   alvo: UsuarioIpam
 }
 
+const ABAS: { aba: Aba; rotulo: string }[] = [
+  { aba: 'usuarios', rotulo: 'Usuários' },
+  { aba: 'historico', rotulo: 'Histórico de acessos' },
+  { aba: 'exclusoes', rotulo: 'Exclusões' },
+  { aba: 'coletas', rotulo: 'Coletas' },
+]
+
 const ROTULOS_ACAO: Record<AcaoAuditoria, string> = {
-  REGISTRO: 'Primeiro acesso',
+  REGISTRO: 'Cadastro',
   PROMOCAO_INICIAL: 'Promoção inicial',
   ALTERACAO_PERFIL: 'Alteração de perfil',
   DESATIVACAO: 'Desativação',
   REATIVACAO: 'Reativação',
+}
+
+const SITUACAO_COLETA: Record<SituacaoColeta, { rotulo: string; classe: string }> = {
+  EM_ANDAMENTO: { rotulo: 'Em andamento', classe: 'selo' },
+  CONCLUIDA: { rotulo: 'Concluída', classe: 'selo selo--ativo' },
+  FALHOU: { rotulo: 'Falhou', classe: 'selo selo--inativo' },
+}
+
+function ehAba(valor: string | null): valor is Aba {
+  return ABAS.some((a) => a.aba === valor)
 }
 
 function rotuloValor(valor: string | null): string {
@@ -32,11 +50,20 @@ function rotuloValor(valor: string | null): string {
   return valor
 }
 
+// "3 min 5 s", "42 s"
+function duracao(coleta: Coleta): string {
+  if (!coleta.concluidaEm) return '—'
+  const segundos = Math.max(0, Math.round(
+    (new Date(coleta.concluidaEm).getTime() - new Date(coleta.iniciadaEm).getTime()) / 1000))
+  const minutos = Math.floor(segundos / 60)
+  return minutos > 0 ? `${minutos} min ${segundos % 60} s` : `${segundos} s`
+}
+
 export function PaginaUsuarios() {
   const { usuario: eu, podeAdministrar } = useSessao()
   const [parametros] = useSearchParams()
   const abaUrl = parametros.get('aba')
-  const aba = abaUrl === 'historico' || abaUrl === 'exclusoes' ? abaUrl : 'usuarios'
+  const aba: Aba = ehAba(abaUrl) ? abaUrl : 'usuarios'
 
   const usuarios = useCarregar(
     () => (podeAdministrar ? api.listarUsuarios() : Promise.resolve([])),
@@ -50,8 +77,13 @@ export function PaginaUsuarios() {
     () => (podeAdministrar && aba === 'exclusoes' ? api.listarAuditoriaExclusoes() : Promise.resolve([])),
     [podeAdministrar, aba],
   )
+  const coletas = useCarregar(
+    () => (podeAdministrar && aba === 'coletas' ? api.listarColetas() : Promise.resolve([])),
+    [podeAdministrar, aba],
+  )
 
   const [acao, setAcao] = useState<AcaoAberta | null>(null)
+  const [cadastrando, setCadastrando] = useState(false)
   const [aviso, setAviso] = useState<string | null>(null)
 
   if (!podeAdministrar) {
@@ -75,6 +107,7 @@ export function PaginaUsuarios() {
 
   function concluir(mensagem: string) {
     setAcao(null)
+    setCadastrando(false)
     setAviso(mensagem)
     usuarios.recarregar()
     historico.recarregar()
@@ -88,36 +121,31 @@ export function PaginaUsuarios() {
         </div>
       </div>
 
-      <nav className="abas" aria-label="Gestão de usuários">
-        <Link
-          to="?aba=usuarios"
-          className={aba === 'usuarios' ? 'aba aba--ativa' : 'aba'}
-          aria-current={aba === 'usuarios' ? 'page' : undefined}
-        >
-          Usuários
-        </Link>
-
-        <Link
-          to="?aba=historico"
-          className={aba === 'historico' ? 'aba aba--ativa' : 'aba'}
-          aria-current={aba === 'historico' ? 'page' : undefined}
-        >
-          Histórico de acessos
-        </Link>
-
-        <Link
-          to="?aba=exclusoes"
-          className={aba === 'exclusoes' ? 'aba aba--ativa' : 'aba'}
-          aria-current={aba === 'exclusoes' ? 'page' : undefined}
-        >
-          Exclusões
-        </Link>
+      <nav className="abas" aria-label="Administração">
+        {ABAS.map(({ aba: a, rotulo }) => (
+          <Link
+            key={a}
+            to={`?aba=${a}`}
+            className={aba === a ? 'aba aba--ativa' : 'aba'}
+            aria-current={aba === a ? 'page' : undefined}
+          >
+            {rotulo}
+          </Link>
+        ))}
       </nav>
 
       {aviso && <p className="aviso" role="status">{aviso}</p>}
 
-            {aba === 'usuarios' ? (
+      {aba === 'usuarios' ? (
         <>
+          <div className="comandos">
+            <div className="comandos__grupo">
+              <button type="button" className="botao" onClick={() => setCadastrando(true)}>
+                <UserPlus size={16} aria-hidden="true" />
+                Cadastrar usuário
+              </button>
+            </div>
+          </div>
           {usuarios.erro && <p className="alerta" role="alert">{usuarios.erro}</p>}
           <div className="tabela-rolagem">
             <table className="tabela">
@@ -127,7 +155,7 @@ export function PaginaUsuarios() {
                   <th scope="col">Perfil</th>
                   <th scope="col">Situação</th>
                   <th scope="col">Último acesso</th>
-                  <th scope="col">Primeiro acesso</th>
+                  <th scope="col">Cadastro</th>
                   <th scope="col"><span className="visualmente-oculto">Ações</span></th>
                 </tr>
               </thead>
@@ -190,7 +218,8 @@ export function PaginaUsuarios() {
             </table>
           </div>
           <p className="nota">
-            Uma pessoa aparece aqui depois do primeiro acesso, sempre com o perfil Leitura.
+            Só acessa o IPAM quem está cadastrado aqui e ativo. Quem não tem cadastro é recusado,
+            mesmo com usuário e senha corretos.
           </p>
         </>
       ) : aba === 'historico' ? (
@@ -232,7 +261,7 @@ export function PaginaUsuarios() {
           )}
           <p className="nota">Exibe os 200 registros mais recentes. O histórico não pode ser alterado.</p>
         </>
-      ) : (
+      ) : aba === 'exclusoes' ? (
         <>
           {exclusoes.erro && <p className="alerta" role="alert">{exclusoes.erro}</p>}
           {exclusoes.carregando && !exclusoes.dados ? (
@@ -269,6 +298,70 @@ export function PaginaUsuarios() {
           )}
           <p className="nota">Exibe as 200 exclusões mais recentes. O histórico não pode ser alterado.</p>
         </>
+      ) : (
+        <>
+          {coletas.erro && <p className="alerta" role="alert">{coletas.erro}</p>}
+          {coletas.carregando && !coletas.dados ? (
+            <EsqueletoTabela colunas={10} />
+          ) : coletas.dados && coletas.dados.length === 0 ? (
+            <p className="vazio">Nenhuma coleta registrada. A coleta do FortiAnalyzer pode estar desligada.</p>
+          ) : (
+            <div className="tabela-rolagem">
+              <table className="tabela">
+                <thead>
+                  <tr>
+                    <th scope="col">Início</th>
+                    <th scope="col">Origem</th>
+                    <th scope="col">Faixa</th>
+                    <th scope="col">Situação</th>
+                    <th scope="col">Duração</th>
+                    <th scope="col">Consultas</th>
+                    <th scope="col">IPs vistos</th>
+                    <th scope="col">Descobertos</th>
+                    <th scope="col">Expirados</th>
+                    <th scope="col">Pedida por</th>
+                    <th scope="col">Erro</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(coletas.dados ?? []).map((c) => (
+                    <tr key={c.id}>
+                      <td className="numerico">{formatarData(c.iniciadaEm)}</td>
+                      <td>{c.origem === 'AGENDADA' ? 'Agendada' : 'Sob demanda'}</td>
+                      <td className="numerico">{c.faixa ?? 'Todas as faixas'}</td>
+                      <td>
+                        <span className={SITUACAO_COLETA[c.situacao].classe}>{SITUACAO_COLETA[c.situacao].rotulo}</span>
+                      </td>
+                      <td className="numerico">{duracao(c)}</td>
+                      <td className="numerico">{c.consultas.toLocaleString('pt-BR')}</td>
+                      <td className="numerico">{c.ipsRegistrados.toLocaleString('pt-BR')}</td>
+                      <td className="numerico">{c.ipsDescobertos.toLocaleString('pt-BR')}</td>
+                      <td className="numerico">{c.ipsExpirados.toLocaleString('pt-BR')}</td>
+                      <td>{c.solicitadaPor ?? (c.origem === 'AGENDADA' ? 'Agendamento' : '—')}</td>
+                      <td className="celula-detalhes">{c.erro ?? '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className="nota">Exibe as 50 coletas mais recentes, agendadas e sob demanda.</p>
+        </>
+      )}
+
+      {cadastrando && (
+        <DialogoAcessoUsuario
+          aberto
+          titulo="Cadastrar usuário"
+          descricao="A pessoa passa a acessar o IPAM com o login e o perfil informados. Na dúvida, comece por Leitura."
+          pedirLogin
+          pedirPerfil
+          perfilAtual="LEITURA"
+          rotuloConfirmar="Cadastrar"
+          salvar={(perfil, motivo, login) => api.cadastrarUsuario(login, perfil, motivo)}
+          aoSalvar={() => concluir('Usuário cadastrado. Ele já pode entrar no IPAM.')}
+          aoFechar={() => setCadastrando(false)}
+        />
       )}
 
       {acao && (
@@ -285,7 +378,7 @@ export function PaginaUsuarios() {
             acao.tipo === 'perfil'
               ? `Perfil atual: ${ROTULOS_PERFIL[acao.alvo.perfil]}. A mudança vale na próxima ação da pessoa.`
               : acao.tipo === 'desativar'
-                ? `${acao.alvo.login} perde o acesso ao IPAM imediatamente, mesmo continuando no grupo do Entra ID.`
+                ? `${acao.alvo.login} perde o acesso ao IPAM imediatamente.`
                 : `${acao.alvo.login} volta a ter acesso com o perfil ${ROTULOS_PERFIL[acao.alvo.perfil]}.`
           }
           pedirPerfil={acao.tipo === 'perfil'}

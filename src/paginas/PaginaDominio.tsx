@@ -48,7 +48,7 @@ export function PaginaDominio() {
   const visiveis = useMemo(() => {
     if (!termo) return linhas
     return linhas.filter(({ subRede }) =>
-      [subRede.cidr, subRede.descricao, subRede.unidade, subRede.vlanNome, subRede.vlanNumero?.toString()]
+      [subRede.cidr, subRede.descricao, subRede.vlanNome, subRede.vlanNumero?.toString()]
         .some((valor) => valor?.toLowerCase().includes(termo)))
   }, [linhas, termo])
 
@@ -148,7 +148,7 @@ export function PaginaDominio() {
                   className="filtro-tabela"
                   value={textoFiltro}
                   onChange={(e) => setFiltro({ dominioId: id, texto: e.target.value })}
-                  placeholder="Filtrar por CIDR, descrição, VLAN ou unidade"
+                  placeholder="Filtrar por CIDR, descrição ou VLAN"
                 />
               </>
             )}

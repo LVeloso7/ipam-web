@@ -1,25 +1,30 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { ChevronLeft, ChevronRight, Pencil } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Pencil, Plus } from 'lucide-react'
 import { api, mensagemDeErro } from '../api/cliente'
-import type { EnderecoIp, SubRede, TipoPendencia } from '../api/tipos'
+import type { AtivoNaoCadastrado, EnderecoIp, SubRede, TipoPendencia } from '../api/tipos'
+import { listaCurta, tempoRelativo, useAgora } from '../atividade'
 import { BarraOcupacao } from '../components/BarraOcupacao'
 import { Cidr } from '../components/Cidr'
 import { DialogoIp } from '../components/DialogoIp'
 import { EsqueletoTabela } from '../components/Esqueleto'
 import { SeloDominioVlan } from '../components/SeloDominioVlan'
+import { formatarData } from '../formatar'
 import { ORDEM_PENDENCIAS, PENDENCIAS, ehTipoPendencia } from '../pendencias'
 import { useSessao } from '../sessao'
 import { useCarregar } from '../useCarregar'
 
+// Editar um IP cadastrado ou cadastrar um IP visto no tráfego: o diálogo é o mesmo.
 interface Edicao {
-  ip: EnderecoIp
+  ip: EnderecoIp | null
+  endereco: string | null
   subRede: SubRede
 }
 
 export function PaginaPendencias() {
   const { podeOperar } = useSessao()
   const [parametros, setParametros] = useSearchParams()
+  const agora = useAgora(60_000)
 
   // Tudo vem da URL: dá para compartilhar o link de uma lista filtrada.
   const tipoUrl = parametros.get('tipo')
@@ -53,15 +58,18 @@ export function PaginaPendencias() {
     setParametros(proximos)
   }
 
-  // O diálogo de IP precisa da sub-rede inteira; busca só quando for editar.
-  async function editar(ip: EnderecoIp) {
+  // O diálogo de IP precisa da sub-rede inteira; busca só quando for usar.
+  async function abrirDialogo(subRedeId: number, ip: EnderecoIp | null, endereco: string | null) {
     setErro(null)
     try {
-      setEdicao({ ip, subRede: await api.buscarSubRede(ip.subRedeId) })
+      setEdicao({ ip, endereco, subRede: await api.buscarSubRede(subRedeId) })
     } catch (e) {
       setErro(mensagemDeErro(e))
     }
   }
+
+  const editar = (ip: EnderecoIp) => abrirDialogo(ip.subRedeId, ip, null)
+  const cadastrar = (ativo: AtivoNaoCadastrado) => abrirDialogo(ativo.subRedeId, null, ativo.endereco)
 
   return (
     <section>
@@ -145,6 +153,44 @@ export function PaginaPendencias() {
             </tbody>
           </table>
         </div>
+      ) : dados.ativos.length > 0 ? (
+        <div className="tabela-rolagem">
+          <table className="tabela">
+            <thead>
+              <tr>
+                <th scope="col">Endereço</th>
+                <th scope="col">Sub-rede</th>
+                <th scope="col">Visto por último</th>
+                <th scope="col">Sessões</th>
+                <th scope="col">MAC</th>
+                <th scope="col">Tipo de dispositivo</th>
+                {podeOperar && <th scope="col"><span className="visualmente-oculto">Ações</span></th>}
+              </tr>
+            </thead>
+            <tbody>
+              {dados.ativos.map((a) => (
+                <tr key={a.endereco}>
+                  <td className="numerico">{a.endereco}</td>
+                  <td>
+                    <Link to={`/sub-redes/${a.subRedeId}`} className="cidr"><Cidr cidr={a.subRedeCidr} /></Link>
+                  </td>
+                  <td title={formatarData(a.ultimoVisto)}>{tempoRelativo(a.ultimoVisto, agora)}</td>
+                  <td className="numerico">{a.sessoes.toLocaleString('pt-BR')}</td>
+                  <td className="numerico" title={a.macs.join(', ') || undefined}>{listaCurta(a.macs)}</td>
+                  <td title={a.tiposDispositivo.join(', ') || undefined}>{listaCurta(a.tiposDispositivo)}</td>
+                  {podeOperar && (
+                    <td className="celula-acoes">
+                      <button type="button" className="botao botao--sutil" onClick={() => cadastrar(a)}>
+                        <Plus size={16} aria-hidden="true" />
+                        Cadastrar
+                      </button>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : (
         <div className="tabela-rolagem">
           <table className="tabela">
@@ -219,11 +265,11 @@ export function PaginaPendencias() {
           aberto
           subRede={edicao.subRede}
           ip={edicao.ip}
-          enderecoSugerido={null}
+          enderecoSugerido={edicao.endereco}
           aoFechar={() => setEdicao(null)}
           aoSalvar={(salvo) => {
             setEdicao(null)
-            setAviso(`O IP ${salvo.endereco} foi atualizado.`)
+            setAviso(edicao.ip ? `O IP ${salvo.endereco} foi atualizado.` : `O IP ${salvo.endereco} foi cadastrado.`)
             pendencias.recarregar()
           }}
         />

@@ -69,7 +69,7 @@ export function DialogoNovoDominio({ aberto, aoFechar, aoCriar }: Props) {
         <Campo
           id={`${id}-descricao`}
           rotulo="Descrição"
-          dica="A empresa, unidade ou ambiente que esta seção representa."
+          dica="A empresa ou o ambiente que este domínio representa."
           erro={erros.descricao}
         >
           <textarea

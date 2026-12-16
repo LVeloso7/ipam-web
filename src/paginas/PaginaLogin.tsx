@@ -7,14 +7,17 @@ import type { Usuario } from '../api/tipos'
 
 interface Props {
   aoEntrar: (usuario: Usuario) => void
+  // Motivo de uma sessão encerrada pelo servidor (acesso não liberado ou desativado).
+  aviso?: string | null
 }
 
-export function PaginaLogin({ aoEntrar }: Props) {
+export function PaginaLogin({ aoEntrar, aviso = null }: Props) {
   const { tema, alternar } = useTema()
   const [usuario, setUsuario] = useState('')
   const [senha, setSenha] = useState('')
   const [mostrarSenha, setMostrarSenha] = useState(false)
-  const [erro, setErro] = useState<string | null>(null)
+  // A tela é montada de novo a cada saída, então o aviso entra como valor inicial.
+  const [erro, setErro] = useState<string | null>(aviso)
   const [enviando, setEnviando] = useState(false)
 
   async function entrar(evento: FormEvent<HTMLFormElement>) {
@@ -25,7 +28,10 @@ export function PaginaLogin({ aoEntrar }: Props) {
       const resposta = await api.entrar(usuario.trim(), senha)
       aoEntrar(resposta)
     } catch (e) {
-      if (e instanceof ErroApi && e.status === 400) {
+      if (e instanceof ErroApi && e.codigo === 'DESATIVADO') {
+        // Usuário e senha corretos, mas sem cadastro ativo no IPAM.
+        setErro(e.message)
+      } else if (e instanceof ErroApi && e.status === 400) {
         setErro('Informe o usuário e a senha.')
       } else if (e instanceof ErroApi && e.status === 401) {
         setErro('Usuário ou senha inválidos.')

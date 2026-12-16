@@ -1,7 +1,7 @@
 import type {
   EnderecoIp, ProblemDetail, ProximoIp, Resumo, Dominio, SubRede, Vrf, ResultadoBusca, NovoDominio, NovaSubRede, Vlan,
   Usuario, DadosVlan, VlanPadrao, DadosIp, NovoIp, RegistroAuditoria, UsuarioIpam, Perfil, VlanResumo, DominioOcupacao, Qualidade,
-  Pendencias, TipoPendencia, RegistroExclusao, PreviaExclusaoSubRede, PreviaExclusaoDominio,
+  Pendencias, TipoPendencia, RegistroExclusao, PreviaExclusaoSubRede, PreviaExclusaoDominio, AtividadeSubRede, Coleta,
 } from './tipos'
 
 export class ErroApi extends Error {
@@ -22,9 +22,11 @@ export class ErroApi extends Error {
 // Sessão expirada
 // ---------------------------------------------------------------
 
-let aoExpirarSessao: (() => void) | null = null
+// Recebe o motivo quando o servidor recusou o acesso (sem cadastro ou desativado),
+// para a tela de login explicar o que aconteceu; null numa sessão só expirada.
+let aoExpirarSessao: ((motivo: string | null) => void) | null = null
 
-export function definirAoExpirarSessao(funcao: () => void) {
+export function definirAoExpirarSessao(funcao: (motivo: string | null) => void) {
   aoExpirarSessao = funcao
 }
 
@@ -82,12 +84,6 @@ async function requisicao<T>(caminho: string, opcoes: RequestInit = {}, repetida
   const resposta = await fetch(`/api${caminho}`, { ...opcoes, headers: cabecalhos })
 
   if (!resposta.ok) {
-    // 401 fora do login significa sessão ausente ou expirada.
-    if (resposta.status === 401 && caminho !== '/auth/login') {
-      descartarTokenCsrf()
-      aoExpirarSessao?.()
-    }
-
     let problema: ProblemDetail
     try {
       problema = (await resposta.json()) as ProblemDetail
@@ -95,10 +91,21 @@ async function requisicao<T>(caminho: string, opcoes: RequestInit = {}, repetida
       problema = { status: resposta.status, title: resposta.statusText || 'Erro na requisição' }
     }
 
+    // 401 fora do login: sessão ausente, expirada ou acesso recusado (sem cadastro ou desativado).
+    if (resposta.status === 401 && caminho !== '/auth/login') {
+      descartarTokenCsrf()
+      aoExpirarSessao?.(problema.codigo === 'DESATIVADO' ? (problema.detail ?? null) : null)
+    }
+
     // Token ausente ou desatualizado: busca um novo e repete uma única vez.
     if (resposta.status === 403 && problema.codigo === 'CSRF' && !repetida) {
       await carregarTokenCsrf()
       return requisicao<T>(caminho, opcoes, true)
+    }
+
+    // Recusa por perfil: o perfil pode ter mudado durante a sessão; avisa quem se registrou.
+    if (resposta.status === 403 && problema.codigo === 'PERFIL') {
+      aoNegarPerfil?.()
     }
 
     throw new ErroApi(problema)
@@ -197,6 +204,11 @@ export const api = {
   },
 
   listarUsuarios: () => requisicao<UsuarioIpam[]>('/usuarios'),
+  cadastrarUsuario: (login: string, perfil: Perfil, motivo: string) =>
+    requisicao<UsuarioIpam>('/usuarios', {
+      method: 'POST',
+      body: JSON.stringify({ login, perfil, motivo }),
+    }),
   listarAuditoriaAcesso: () => requisicao<RegistroAuditoria[]>('/usuarios/auditoria'),
   alterarPerfilUsuario: (id: number, perfil: Perfil, motivo: string) =>
     requisicao<UsuarioIpam>(`/usuarios/${id}/perfil`, {
@@ -233,6 +245,16 @@ export const api = {
 
   listarAuditoriaExclusoes: () => requisicao<RegistroExclusao[]>('/auditoria/exclusoes'),
 
+  // Atividade no tráfego (FortiAnalyzer)
+  atividadeDaSubRede: (subRedeId: number) =>
+    requisicao<AtividadeSubRede>(`/sub-redes/${subRedeId}/atividade`),
+
+  atualizarAtividade: (subRedeId: number) =>
+    requisicao<Coleta>(`/sub-redes/${subRedeId}/atividade/atualizar`, { method: 'POST' }),
+
+  buscarColeta: (id: number) => requisicao<Coleta>(`/coletas/${id}`),
+
+  listarColetas: () => requisicao<Coleta[]>('/coletas'),
 }
 
 // Converte qualquer erro capturado numa mensagem para o usuário.
