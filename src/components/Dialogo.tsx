@@ -6,9 +6,11 @@ interface Props {
   titulo: string
   aoFechar: () => void
   children: ReactNode
+  // "centro": formulários e confirmações. "lateral": detalhes que pedem espaço (ficha do IP).
+  variante?: 'centro' | 'lateral'
 }
 
-export function Dialogo({ aberto, titulo, aoFechar, children }: Props) {
+export function Dialogo({ aberto, titulo, aoFechar, children, variante = 'centro' }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const idTitulo = useId()
 
@@ -27,7 +29,12 @@ export function Dialogo({ aberto, titulo, aoFechar, children }: Props) {
   }, [aberto])
 
   return (
-    <dialog ref={ref} className="dialogo" aria-labelledby={idTitulo} onClose={aoFechar}>
+    <dialog
+      ref={ref}
+      className={variante === 'lateral' ? 'dialogo dialogo--lateral' : 'dialogo'}
+      aria-labelledby={idTitulo}
+      onClose={aoFechar}
+    >
       <div className="dialogo__cabecalho">
         <h2 id={idTitulo} className="dialogo__titulo">{titulo}</h2>
         <button type="button" className="botao-icone" onClick={aoFechar} aria-label="Fechar">

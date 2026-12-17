@@ -312,3 +312,36 @@ export interface AtividadeSubRede {
   atualizacaoLiberadaEm: string | null
   ips: AtividadeIp[]
 }
+
+// Tudo o que a coleta sabe sobre um IP (a ficha mostra também FortiGate e interface).
+export interface AtividadeDetalhe {
+  endereco: string
+  primeiroVisto: string
+  ultimoVisto: string
+  sessoes: number
+  hostname: string | null
+  macs: string[]
+  tiposDispositivo: string[]
+  fortigates: string[]
+  interfaceOrigem: string | null
+}
+
+// Cada parte pode faltar: IP sem cadastro, fora das sub-redes ou nunca visto.
+export interface FichaIp {
+  endereco: string
+  cadastro: EnderecoIp | null
+  subRede: SubRede | null
+  atividade: AtividadeDetalhe | null
+}
+
+export interface RegistroAlteracao {
+  id: number
+  ocorridoEm: string
+  autor: string
+  tipo: 'DOMINIO'
+  itemId: number
+  identificacao: string
+  campo: string
+  valorAnterior: string | null
+  valorNovo: string | null
+}

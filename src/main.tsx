@@ -15,7 +15,6 @@ import { ProvedorSessao } from './sessao'
 import { PaginaUsuarios } from './paginas/PaginaUsuarios'
 import { PaginaDominios } from './paginas/PaginaDominios'
 import { PaginaPendencias } from './paginas/PaginaPendencias'
-
 const router = createBrowserRouter([
   {
     path: '/',

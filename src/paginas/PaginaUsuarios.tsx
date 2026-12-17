@@ -10,7 +10,7 @@ import { ROTULOS_PERFIL, useSessao } from '../sessao'
 import { useCarregar } from '../useCarregar'
 
 type TipoAcao = 'perfil' | 'desativar' | 'reativar'
-type Aba = 'usuarios' | 'historico' | 'exclusoes' | 'coletas'
+type Aba = 'usuarios' | 'historico' | 'exclusoes' | 'alteracoes' | 'coletas'
 
 interface AcaoAberta {
   tipo: TipoAcao
@@ -21,6 +21,7 @@ const ABAS: { aba: Aba; rotulo: string }[] = [
   { aba: 'usuarios', rotulo: 'Usuários' },
   { aba: 'historico', rotulo: 'Histórico de acessos' },
   { aba: 'exclusoes', rotulo: 'Exclusões' },
+  { aba: 'alteracoes', rotulo: 'Alterações' },
   { aba: 'coletas', rotulo: 'Coletas' },
 ]
 
@@ -36,6 +37,11 @@ const SITUACAO_COLETA: Record<SituacaoColeta, { rotulo: string; classe: string }
   EM_ANDAMENTO: { rotulo: 'Em andamento', classe: 'selo' },
   CONCLUIDA: { rotulo: 'Concluída', classe: 'selo selo--ativo' },
   FALHOU: { rotulo: 'Falhou', classe: 'selo selo--inativo' },
+}
+
+const ROTULOS_CAMPO: Record<string, string> = {
+  nome: 'Nome',
+  descricao: 'Descrição',
 }
 
 function ehAba(valor: string | null): valor is Aba {
@@ -75,6 +81,10 @@ export function PaginaUsuarios() {
   )
   const exclusoes = useCarregar(
     () => (podeAdministrar && aba === 'exclusoes' ? api.listarAuditoriaExclusoes() : Promise.resolve([])),
+    [podeAdministrar, aba],
+  )
+  const alteracoes = useCarregar(
+    () => (podeAdministrar && aba === 'alteracoes' ? api.listarAuditoriaAlteracoes() : Promise.resolve([])),
     [podeAdministrar, aba],
   )
   const coletas = useCarregar(
@@ -297,6 +307,45 @@ export function PaginaUsuarios() {
             </div>
           )}
           <p className="nota">Exibe as 200 exclusões mais recentes. O histórico não pode ser alterado.</p>
+        </>
+      ) : aba === 'alteracoes' ? (
+        <>
+          {alteracoes.erro && <p className="alerta" role="alert">{alteracoes.erro}</p>}
+          {alteracoes.carregando && !alteracoes.dados ? (
+            <EsqueletoTabela colunas={6} />
+          ) : alteracoes.dados && alteracoes.dados.length === 0 ? (
+            <p className="vazio">Nenhuma alteração registrada.</p>
+          ) : (
+            <div className="tabela-rolagem">
+              <table className="tabela">
+                <thead>
+                  <tr>
+                    <th scope="col">Data</th>
+                    <th scope="col">Item</th>
+                    <th scope="col">Campo</th>
+                    <th scope="col">Antes</th>
+                    <th scope="col">Depois</th>
+                    <th scope="col">Feita por</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(alteracoes.dados ?? []).map((r) => (
+                    <tr key={r.id}>
+                      <td className="numerico">{formatarData(r.ocorridoEm)}</td>
+                      <td>
+                        <Link to={`/dominios/${r.itemId}`}>Domínio {r.identificacao}</Link>
+                      </td>
+                      <td>{ROTULOS_CAMPO[r.campo] ?? r.campo}</td>
+                      <td className="celula-detalhes">{r.valorAnterior ?? '—'}</td>
+                      <td className="celula-detalhes">{r.valorNovo ?? '—'}</td>
+                      <td>{r.autor}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className="nota">Exibe as 200 alterações mais recentes. O histórico não pode ser alterado.</p>
         </>
       ) : (
         <>

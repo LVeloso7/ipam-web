@@ -2,6 +2,7 @@ import type {
   EnderecoIp, ProblemDetail, ProximoIp, Resumo, Dominio, SubRede, Vrf, ResultadoBusca, NovoDominio, NovaSubRede, Vlan,
   Usuario, DadosVlan, VlanPadrao, DadosIp, NovoIp, RegistroAuditoria, UsuarioIpam, Perfil, VlanResumo, DominioOcupacao, Qualidade,
   Pendencias, TipoPendencia, RegistroExclusao, PreviaExclusaoSubRede, PreviaExclusaoDominio, AtividadeSubRede, Coleta,
+  FichaIp, RegistroAlteracao,
 } from './tipos'
 
 export class ErroApi extends Error {
@@ -120,6 +121,8 @@ async function requisicao<T>(caminho: string, opcoes: RequestInit = {}, repetida
 export const api = {
   buscar: (termo: string) =>
     requisicao<ResultadoBusca>(`/busca?q=${encodeURIComponent(termo)}`),
+  fichaIp: (endereco: string) =>
+    requisicao<FichaIp>(`/busca/ip?endereco=${encodeURIComponent(endereco)}`),
 
   resumo: () => requisicao<Resumo>('/painel/resumo'),
   ocupacaoPorDominio: () => requisicao<DominioOcupacao[]>('/painel/dominios'),
@@ -146,6 +149,8 @@ export const api = {
 
   criarDominio: (dados: NovoDominio) =>
     requisicao<Dominio>('/dominios', { method: 'POST', body: JSON.stringify(dados) }),
+  atualizarDominio: (id: number, dados: NovoDominio) =>
+    requisicao<Dominio>(`/dominios/${id}`, { method: 'PUT', body: JSON.stringify(dados) }),
 
   listarVlansDoDominio: (dominioId: number) =>
     requisicao<Vlan[]>(`/dominios/${dominioId}/vlans`),
@@ -244,6 +249,7 @@ export const api = {
     requisicao<void>(`/dominios/${id}`, { method: 'DELETE', body: JSON.stringify({ motivo }) }),
 
   listarAuditoriaExclusoes: () => requisicao<RegistroExclusao[]>('/auditoria/exclusoes'),
+  listarAuditoriaAlteracoes: () => requisicao<RegistroAlteracao[]>('/auditoria/alteracoes'),
 
   // Atividade no tráfego (FortiAnalyzer)
   atividadeDaSubRede: (subRedeId: number) =>

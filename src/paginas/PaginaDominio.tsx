@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams, useNavigate } from 'react-router'
-import { Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { api, mensagemDeErro } from '../api/cliente'
 import { achatar, montarArvore } from '../arvore'
 import { AbaVlans } from '../components/AbaVlans'
@@ -15,6 +15,7 @@ import { useSessao } from '../sessao'
 import type { PreviaExclusaoDominio } from '../api/tipos'
 import { DialogoExclusao } from '../components/DialogoExclusao'
 import { useRecarregarDominios } from '../components/Layout'
+import { DialogoNovoDominio } from '../components/DialogoNovoDominio'
 
 export function PaginaDominio() {
   const { dominioId } = useParams()
@@ -28,6 +29,8 @@ export function PaginaDominio() {
   const [excluindo, setExcluindo] = useState(false)
   const [previa, setPrevia] = useState<PreviaExclusaoDominio | null>(null)
   const [erroExclusao, setErroExclusao] = useState<string | null>(null)
+  const [editandoDominio, setEditandoDominio] = useState(false)
+  const [aviso, setAviso] = useState<string | null>(null)
 
   const dominio = useCarregar(() => api.buscarDominio(id), [id])
   const subRedes = useCarregar(() => api.listarSubRedesDaDominio(id), [id])
@@ -70,7 +73,13 @@ export function PaginaDominio() {
     d.descricao,
     subRedes.dados && `${subRedes.dados.length.toLocaleString('pt-BR')} sub-redes`,
   ].filter(Boolean).join(' · ')
-
+  // Recarrega o domínio e as sub-redes (ocupação incluída) e diz quando terminou.
+  function atualizarPagina() {
+    dominio.recarregar()
+    subRedes.recarregar()
+    const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+    setAviso(`Dados atualizados às ${hora}.`)
+  }
   async function abrirExclusao() {
     setPrevia(null)
     setErroExclusao(null)
@@ -97,13 +106,20 @@ export function PaginaDominio() {
           {resumo && <p className="subtitulo">{resumo}</p>}
         </div>
         {podeAdministrar && (
-          <button type="button" className="botao botao--sutil botao--sutil-perigo" onClick={abrirExclusao}>
-            <Trash2 size={16} aria-hidden="true" />
-            Excluir domínio
-          </button>
+          <div className="comandos__grupo">
+            <button type="button" className="botao botao--sutil" onClick={() => setEditandoDominio(true)}>
+              <Pencil size={16} aria-hidden="true" />
+              Editar domínio
+            </button>
+            <button type="button" className="botao botao--sutil botao--sutil-perigo" onClick={abrirExclusao}>
+              <Trash2 size={16} aria-hidden="true" />
+              Excluir domínio
+            </button>
+          </div>
         )}
       </div>
       {erroExclusao && <p className="alerta" role="alert">{erroExclusao}</p>}
+      {aviso && <p className="aviso" role="status">{aviso}</p>}
 
       <nav className="abas" aria-label="Conteúdo do domínio">
         <Link
@@ -134,9 +150,14 @@ export function PaginaDominio() {
                   Nova sub-rede
                 </button>
               )}
-              <button type="button" className="botao botao--sutil" onClick={subRedes.recarregar}>
+              <button
+                type="button"
+                className="botao botao--sutil"
+                onClick={atualizarPagina}
+                disabled={subRedes.carregando}
+              >
                 <RefreshCw size={16} aria-hidden="true" />
-                Atualizar
+                {subRedes.carregando ? 'Atualizando...' : 'Atualizar'}
               </button>
             </div>
             {linhas.length > 0 && (
@@ -225,6 +246,19 @@ export function PaginaDominio() {
           recarregarDominios()
         }}
       />
+      {editandoDominio && (
+        <DialogoNovoDominio
+          aberto
+          dominio={d}
+          aoFechar={() => setEditandoDominio(false)}
+          aoCriar={(salvo) => {
+            setEditandoDominio(false)
+            setAviso(`Domínio salvo como "${salvo.nome}".`)
+            dominio.recarregar()
+            recarregarDominios()   // a lateral também mostra o nome
+          }}
+        />
+      )}
       {excluindo && (
         <DialogoExclusao
           titulo={`Excluir o domínio ${d.nome}`}

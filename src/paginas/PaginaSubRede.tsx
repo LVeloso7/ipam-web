@@ -4,8 +4,8 @@ import { Check, Copy, LocateFixed, Pencil, Plus, RefreshCw, Trash2 } from 'lucid
 import { api, mensagemDeErro } from '../api/cliente'
 import type { EnderecoIp, ProximoIp, PreviaExclusaoSubRede } from '../api/tipos'
 import { ehMonitoravel, tempoRelativo, useAgora } from '../atividade'
+import { useAtualizacaoAtividade } from '../useAtualizacaoAtividade'
 import { BarraOcupacao } from '../components/BarraOcupacao'
-import { BlocoAtividade } from '../components/BlocoAtividade'
 import { Cidr } from '../components/Cidr'
 import { DialogoConfirmacao } from '../components/DialogoConfirmacao'
 import { DialogoIp } from '../components/DialogoIp'
@@ -18,6 +18,7 @@ import { formatarData } from '../formatar'
 import { useCarregar } from '../useCarregar'
 import { useSessao } from '../sessao'
 import { DialogoExclusao } from '../components/DialogoExclusao'
+import { DialogoFichaIp } from '../components/DialogoFichaIp'
 
 interface EstadoDialogoIp {
   aberto: boolean
@@ -66,6 +67,10 @@ export function PaginaSubRede() {
   const [exclusao, setExclusao] = useState<EnderecoIp | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const [erroIps, setErroIps] = useState<string | null>(null)
+  const [fichaAberta, setFichaAberta] = useState<string | null>(null)
+
+  // "Atualizar": recarrega tudo e, quando possível, consulta o FortiAnalyzer para esta sub-rede.
+  const atualizacao = useAtualizacaoAtividade(id, subRede.dados?.cidr ?? null, atividade.dados ?? null, recarregarTudo)
 
   const ipsFiltrados = useMemo(() => {
     const lista = ips.dados ?? []
@@ -98,7 +103,7 @@ export function PaginaSubRede() {
     }
   }
 
-  function atualizar() {
+  function recarregarTudo() {
     subRede.recarregar()
     ips.recarregar()
     filhas.recarregar()
@@ -153,6 +158,15 @@ export function PaginaSubRede() {
         <td className="numerico">—</td>
       </>
     )
+  }
+
+  // Resumo da coleta para o quadro de informações da sub-rede.
+  function textoUltimaColeta(): string {
+    const dados = atividade.dados
+    if (!dados) return '—'
+    const ultima = dados.ultimaColeta
+    if (!ultima) return dados.coletaHabilitada ? 'Nenhuma coleta concluída' : 'Coleta desligada'
+    return `Coleta ${tempoRelativo(ultima.concluidaEm ?? ultima.iniciadaEm, agora)}`
   }
 
   if (subRede.erro) return <p className="alerta" role="alert">{subRede.erro}</p>
@@ -224,9 +238,17 @@ export function PaginaSubRede() {
             <LocateFixed size={16} aria-hidden="true" />
             Sugerir próximo IP livre
           </button>
-          <button type="button" className="botao botao--sutil" onClick={atualizar}>
+          <button
+            type="button"
+            className="botao botao--sutil"
+            onClick={atualizacao.atualizar}
+            disabled={atualizacao.ocupado}
+            title={atividade.dados?.coletaHabilitada
+              ? 'Recarrega os dados e consulta o FortiAnalyzer para esta sub-rede'
+              : 'Recarrega os dados'}
+          >
             <RefreshCw size={16} aria-hidden="true" />
-            Atualizar
+            {atualizacao.ocupado ? 'Atualizando...' : 'Atualizar'}
           </button>
           {podeAdministrar && (
             <button type="button" className="botao botao--sutil botao--sutil-perigo" onClick={abrirExclusao}>
@@ -266,6 +288,8 @@ export function PaginaSubRede() {
         </div>
       )}
       {erroProximo && <p className="alerta" role="alert">{erroProximo}</p>}
+      {atualizacao.mensagem && <p className="aviso" role="status">{atualizacao.mensagem}</p>}
+      {atualizacao.erro && <p className="alerta" role="alert">{atualizacao.erro}</p>}
 
       <section className="essenciais" aria-labelledby="titulo-essenciais">
         <h2 id="titulo-essenciais" className="visualmente-oculto">Informações da sub-rede</h2>
@@ -284,6 +308,10 @@ export function PaginaSubRede() {
           <div>
             <dt>VRF</dt>
             <dd>{s.vrfNome}</dd>
+          </div>
+          <div>
+            <dt>Atividade</dt>
+            <dd>{textoUltimaColeta()}</dd>
           </div>
           <div>
             <dt>Cadastrada</dt>
@@ -386,7 +414,9 @@ export function PaginaSubRede() {
                 {ipsFiltrados.map((ip) => (
                   <tr key={ip.id}>
                     <td className="numerico">
-                      {ip.endereco}
+                      <button type="button" className="botao-link" onClick={() => setFichaAberta(ip.endereco)}>
+                        {ip.endereco}
+                      </button>
                       {ip.gateway && <span className="selo selo--gateway">Gateway</span>}
                       {ip.origem === 'DESCOBERTO' && (
                         <span
@@ -436,17 +466,6 @@ export function PaginaSubRede() {
         )}
       </div>
 
-      <BlocoAtividade
-        subRedeId={s.id}
-        cidr={s.cidr}
-        atividade={atividade.dados ?? null}
-        erro={atividade.erro ?? null}
-        ipsCadastrados={ips.dados ?? null}
-        podeOperar={podeOperar}
-        aoCadastrar={(endereco) => setDialogoIp({ aberto: true, ip: null, endereco })}
-        aoAtualizar={() => atividade.recarregar()}
-      />
-
       <details className="bloco bloco--recolhivel" open>
         <summary className="bloco__titulo">Mapa de endereços</summary>
         {ips.dados && filhas.dados ? (
@@ -472,6 +491,14 @@ export function PaginaSubRede() {
         aoFechar={() => setDialogoIp(DIALOGO_FECHADO)}
         aoSalvar={(salvo) => aposSalvar(salvo, dialogoIp.ip !== null)}
       />
+      
+      {fichaAberta && (
+        <DialogoFichaIp
+          endereco={fichaAberta}
+          aoFechar={() => setFichaAberta(null)}
+          aoAlterar={recarregarTudo}
+        />
+      )}
 
       <DialogoConfirmacao
         aberto={exclusao !== null}

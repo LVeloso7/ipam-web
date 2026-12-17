@@ -1,8 +1,10 @@
+import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api } from '../api/cliente'
 import type { TipoBusca } from '../api/tipos'
 import { BarraOcupacao } from '../components/BarraOcupacao'
 import { Cidr } from '../components/Cidr'
+import { DialogoFichaIp } from '../components/DialogoFichaIp'
 import { SeloStatus } from '../components/SeloStatus'
 import { useCarregar } from '../useCarregar'
 
@@ -22,6 +24,11 @@ export function PaginaBusca() {
     [termo],
   )
 
+  // IP clicado num resultado, ou o próprio termo quando a busca é por um IP exato.
+  const [fichaAberta, setFichaAberta] = useState<string | null>(null)
+  // Fechada a ficha de uma busca por IP, mostra os resultados normais daquele termo.
+  const [fichaFechadaPara, setFichaFechadaPara] = useState<string | null>(null)
+
   if (termo.length < 2) {
     return <p className="vazio">Digite ao menos 2 caracteres no campo de busca.</p>
   }
@@ -30,6 +37,12 @@ export function PaginaBusca() {
 
   const { tipo, subRedes, enderecos } = busca.dados
   const nadaEncontrado = subRedes.length === 0 && enderecos.length === 0
+  const ficha = fichaAberta ?? (tipo === 'IP' && fichaFechadaPara !== termo ? termo : null)
+
+  function fecharFicha() {
+    setFichaAberta(null)
+    setFichaFechadaPara(termo)
+  }
 
   return (
     <section>
@@ -60,7 +73,11 @@ export function PaginaBusca() {
               <tbody>
                 {enderecos.map((ip) => (
                   <tr key={ip.id}>
-                    <td className="numerico">{ip.endereco}</td>
+                    <td className="numerico">
+                      <button type="button" className="botao-link" onClick={() => setFichaAberta(ip.endereco)}>
+                        {ip.endereco}
+                      </button>
+                    </td>
                     <td>{ip.hostname ?? '—'}</td>
                     <td>
                       <Link to={`/sub-redes/${ip.subRedeId}`} className="cidr">
@@ -86,7 +103,7 @@ export function PaginaBusca() {
                 <tr>
                   <th scope="col">Sub-rede</th>
                   <th scope="col">Descrição</th>
-                  <th scope="col">Seção</th>
+                  <th scope="col">Domínio</th>
                   <th scope="col">VRF</th>
                   <th scope="col">Ocupação</th>
                 </tr>
@@ -109,6 +126,10 @@ export function PaginaBusca() {
             </table>
           </div>
         </div>
+      )}
+
+      {ficha && (
+        <DialogoFichaIp key={ficha} endereco={ficha} aoFechar={fecharFicha} aoAlterar={busca.recarregar} />
       )}
     </section>
   )
