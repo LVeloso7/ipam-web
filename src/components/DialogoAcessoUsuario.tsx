@@ -10,12 +10,11 @@ interface Props {
   titulo: string
   descricao: ReactNode
   // Cadastro: pede o login e o perfil de um usuário novo.
-  pedirLogin?: boolean
   pedirPerfil: boolean
   perfilAtual: Perfil
   rotuloConfirmar: string
   perigo?: boolean
-  salvar: (perfil: Perfil, motivo: string, login: string) => Promise<unknown>
+  salvar: (perfil: Perfil, motivo: string) => Promise<unknown>
   aoSalvar: () => void
   aoFechar: () => void
 }
@@ -27,11 +26,10 @@ const PERFIS: Perfil[] = ['LEITURA', 'OPERACAO', 'ADMINISTRACAO']
  * Assim cada abertura começa com o estado inicial, sem um useEffect para limpar o formulário.
  */
 export function DialogoAcessoUsuario({
-  aberto, titulo, descricao, pedirLogin = false, pedirPerfil, perfilAtual, rotuloConfirmar, perigo = false,
+  aberto, titulo, descricao, pedirPerfil, perfilAtual, rotuloConfirmar, perigo = false,
   salvar, aoSalvar, aoFechar,
 }: Props) {
   const id = useId()
-  const [login, setLogin] = useState('')
   const [perfil, setPerfil] = useState<Perfil>(perfilAtual)
   const [motivo, setMotivo] = useState('')
   const [erros, setErros] = useState<Record<string, string>>({})
@@ -44,7 +42,7 @@ export function DialogoAcessoUsuario({
     setErros({})
     setErroGeral(null)
     try {
-      await salvar(perfil, motivo.trim(), login.trim())
+      await salvar(perfil, motivo.trim())
       aoSalvar()
     } catch (e) {
       if (e instanceof ErroApi && e.erros) {
@@ -58,7 +56,7 @@ export function DialogoAcessoUsuario({
   }
 
   // Na alteração de perfil, só libera o botão quando o perfil muda de fato.
-  const podeConfirmar = pedirLogin || !pedirPerfil || perfil !== perfilAtual
+  const podeConfirmar = !pedirPerfil || perfil !== perfilAtual
 
   return (
     <Dialogo aberto={aberto} titulo={titulo} aoFechar={aoFechar}>
@@ -67,29 +65,9 @@ export function DialogoAcessoUsuario({
 
         <p className="confirmacao__mensagem">{descricao}</p>
 
-        {pedirLogin && (
-          <Campo
-            id={`${id}-login`}
-            rotulo="Login"
-            obrigatorio
-            dica="O mesmo usuário usado para entrar (usuário de rede)."
-            erro={erros.login}
-          >
-            <input
-              id={`${id}-login`}
-              value={login}
-              onChange={(e) => setLogin(e.target.value)}
-              autoComplete="off"
-              spellCheck={false}
-              maxLength={255}
-              aria-invalid={Boolean(erros.login)}
-              aria-describedby={`${id}-login-mensagem`}
-            />
-          </Campo>
-        )}
 
         {pedirPerfil && (
-          <Campo id={`${id}-perfil`} rotulo={pedirLogin ? 'Perfil' : 'Novo perfil'} erro={erros.perfil}>
+          <Campo id={`${id}-perfil`} rotulo="Novo perfil" erro={erros.perfil}>
             <select
               id={`${id}-perfil`}
               value={perfil}
@@ -98,7 +76,7 @@ export function DialogoAcessoUsuario({
             >
               {PERFIS.map((opcao) => (
                 <option key={opcao} value={opcao}>
-                  {ROTULOS_PERFIL[opcao]}{!pedirLogin && opcao === perfilAtual ? ' (atual)' : ''}
+                  {ROTULOS_PERFIL[opcao]}{opcao === perfilAtual ? ' (atual)' : ''}
                 </option>
               ))}
             </select>

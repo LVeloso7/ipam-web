@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { ShieldCheck, UserCheck, UserPlus, UserX } from 'lucide-react'
-import { api } from '../api/cliente'
+import { ShieldCheck, UserCheck, UserPlus, UserX, History } from 'lucide-react'
+import { api, mensagemDeErro } from '../api/cliente'
 import type { AcaoAuditoria, Coleta, Perfil, SituacaoColeta, UsuarioIpam } from '../api/tipos'
 import { DialogoAcessoUsuario } from '../components/DialogoAcessoUsuario'
 import { EsqueletoTabela, EsqueletoTitulo } from '../components/Esqueleto'
 import { formatarData } from '../formatar'
 import { ROTULOS_PERFIL, useSessao } from '../sessao'
 import { useCarregar } from '../useCarregar'
+import { DialogoConfirmacao } from '../components/DialogoConfirmacao'
+import { DialogoNovoUsuario } from '../components/DialogoNovoUsuario'
 
 type TipoAcao = 'perfil' | 'desativar' | 'reativar'
 type Aba = 'usuarios' | 'historico' | 'exclusoes' | 'alteracoes' | 'coletas'
@@ -42,6 +44,12 @@ const SITUACAO_COLETA: Record<SituacaoColeta, { rotulo: string; classe: string }
 const ROTULOS_CAMPO: Record<string, string> = {
   nome: 'Nome',
   descricao: 'Descrição',
+}
+
+const ROTULOS_ORIGEM: Record<Coleta['origem'], string> = {
+  AGENDADA: 'Agendada',
+  SOB_DEMANDA: 'Sob demanda',
+  RETROATIVA: 'Retroativa',
 }
 
 function ehAba(valor: string | null): valor is Aba {
@@ -95,6 +103,9 @@ export function PaginaUsuarios() {
   const [acao, setAcao] = useState<AcaoAberta | null>(null)
   const [cadastrando, setCadastrando] = useState(false)
   const [aviso, setAviso] = useState<string | null>(null)
+  const [diasRetroativa, setDiasRetroativa] = useState(1)
+  const [confirmarRetroativa, setConfirmarRetroativa] = useState(false)
+  const [erroColeta, setErroColeta] = useState<string | null>(null)
 
   if (!podeAdministrar) {
     return (
@@ -121,6 +132,19 @@ export function PaginaUsuarios() {
     setAviso(mensagem)
     usuarios.recarregar()
     historico.recarregar()
+  }
+
+  async function iniciarRetroativa() {
+    setErroColeta(null)
+    try {
+      const r = await api.iniciarColetaRetroativa(diasRetroativa)
+      setAviso(`Coleta retroativa iniciada: ${r.dias} dia(s), um por vez. As janelas aparecem nesta tabela conforme terminam.`)
+      coletas.recarregar()
+    } catch (e) {
+      setErroColeta(mensagemDeErro(e))
+    } finally {
+      setConfirmarRetroativa(false)
+    }
   }
 
   return (
@@ -349,9 +373,33 @@ export function PaginaUsuarios() {
         </>
       ) : (
         <>
+          <div className="comandos">
+            <div className="comandos__grupo">
+              <label htmlFor="dias-retroativa" className="visualmente-oculto">Dias para buscar</label>
+              <select
+                id="dias-retroativa"
+                className="seletor"
+                value={diasRetroativa}
+                onChange={(e) => setDiasRetroativa(Number(e.target.value))}
+              >
+                <option value={1}>Último dia</option>
+                <option value={3}>Últimos 3 dias</option>
+                <option value={7}>Últimos 7 dias</option>
+                <option value={14}>Últimos 14 dias</option>
+              </select>
+              <button type="button" className="botao botao--sutil" onClick={() => setConfirmarRetroativa(true)}>
+                <History size={16} aria-hidden="true" />
+                Coleta retroativa
+              </button>
+              <button type="button" className="botao botao--sutil" onClick={coletas.recarregar}>
+                Atualizar lista
+              </button>
+            </div>
+          </div>
+          {erroColeta && <p className="alerta" role="alert">{erroColeta}</p>}
           {coletas.erro && <p className="alerta" role="alert">{coletas.erro}</p>}
           {coletas.carregando && !coletas.dados ? (
-            <EsqueletoTabela colunas={10} />
+            <EsqueletoTabela colunas={12} />
           ) : coletas.dados && coletas.dados.length === 0 ? (
             <p className="vazio">Nenhuma coleta registrada. A coleta do FortiAnalyzer pode estar desligada.</p>
           ) : (
@@ -362,6 +410,7 @@ export function PaginaUsuarios() {
                     <th scope="col">Início</th>
                     <th scope="col">Origem</th>
                     <th scope="col">Faixa</th>
+                    <th scope="col">Período coletado</th>
                     <th scope="col">Situação</th>
                     <th scope="col">Duração</th>
                     <th scope="col">Consultas</th>
@@ -376,8 +425,9 @@ export function PaginaUsuarios() {
                   {(coletas.dados ?? []).map((c) => (
                     <tr key={c.id}>
                       <td className="numerico">{formatarData(c.iniciadaEm)}</td>
-                      <td>{c.origem === 'AGENDADA' ? 'Agendada' : 'Sob demanda'}</td>
+                      <td>{ROTULOS_ORIGEM[c.origem]}</td>
                       <td className="numerico">{c.faixa ?? 'Todas as faixas'}</td>
+                      <td className="numerico">{formatarData(c.janelaInicio)} a {formatarData(c.janelaFim)}</td>
                       <td>
                         <span className={SITUACAO_COLETA[c.situacao].classe}>{SITUACAO_COLETA[c.situacao].rotulo}</span>
                       </td>
@@ -397,19 +447,19 @@ export function PaginaUsuarios() {
           <p className="nota">Exibe as 50 coletas mais recentes, agendadas e sob demanda.</p>
         </>
       )}
+      <DialogoConfirmacao
+        aberto={confirmarRetroativa}
+        titulo="Coleta retroativa"
+        mensagem={`Buscar no FortiAnalyzer ${diasRetroativa === 1 ? 'o último dia' : `os últimos ${diasRetroativa} dias`}, uma janela de 24 horas por vez. Cada dia pode levar alguns minutos e roda em segundo plano. Os IPs vistos entram como descobertos.`}
+        rotuloConfirmar="Iniciar"
+        aoConfirmar={iniciarRetroativa}
+        aoFechar={() => setConfirmarRetroativa(false)}
+      />
 
       {cadastrando && (
-        <DialogoAcessoUsuario
-          aberto
-          titulo="Cadastrar usuário"
-          descricao="A pessoa passa a acessar o IPAM com o login e o perfil informados. Na dúvida, comece por Leitura."
-          pedirLogin
-          pedirPerfil
-          perfilAtual="LEITURA"
-          rotuloConfirmar="Cadastrar"
-          salvar={(perfil, motivo, login) => api.cadastrarUsuario(login, perfil, motivo)}
-          aoSalvar={() => concluir('Usuário cadastrado. Ele já pode entrar no IPAM.')}
+        <DialogoNovoUsuario
           aoFechar={() => setCadastrando(false)}
+          aoCadastrar={(email) => concluir(`${email} foi cadastrado e já pode entrar no IPAM.`)}
         />
       )}
 

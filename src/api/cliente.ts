@@ -2,7 +2,7 @@ import type {
   EnderecoIp, ProblemDetail, ProximoIp, Resumo, Dominio, SubRede, Vrf, ResultadoBusca, NovoDominio, NovaSubRede, Vlan,
   Usuario, DadosVlan, VlanPadrao, DadosIp, NovoIp, RegistroAuditoria, UsuarioIpam, Perfil, VlanResumo, DominioOcupacao, Qualidade,
   Pendencias, TipoPendencia, RegistroExclusao, PreviaExclusaoSubRede, PreviaExclusaoDominio, AtividadeSubRede, Coleta,
-  FichaIp, RegistroAlteracao,
+  FichaIp, RegistroAlteracao, ColetaRetroativa,
 } from './tipos'
 
 export class ErroApi extends Error {
@@ -209,10 +209,10 @@ export const api = {
   },
 
   listarUsuarios: () => requisicao<UsuarioIpam[]>('/usuarios'),
-  cadastrarUsuario: (login: string, perfil: Perfil, motivo: string) =>
+    cadastrarUsuario: (email: string, perfil: Perfil) =>
     requisicao<UsuarioIpam>('/usuarios', {
       method: 'POST',
-      body: JSON.stringify({ login, perfil, motivo }),
+      body: JSON.stringify({ email, perfil }),
     }),
   listarAuditoriaAcesso: () => requisicao<RegistroAuditoria[]>('/usuarios/auditoria'),
   alterarPerfilUsuario: (id: number, perfil: Perfil, motivo: string) =>
@@ -261,6 +261,8 @@ export const api = {
   buscarColeta: (id: number) => requisicao<Coleta>(`/coletas/${id}`),
 
   listarColetas: () => requisicao<Coleta[]>('/coletas'),
+  iniciarColetaRetroativa: (dias: number) =>
+    requisicao<ColetaRetroativa>(`/coletas/retroativa?dias=${dias}`, { method: 'POST' }),
 }
 
 // Converte qualquer erro capturado numa mensagem para o usuário.

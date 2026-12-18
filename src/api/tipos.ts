@@ -273,7 +273,7 @@ export interface RegistroExclusao {
 // Atividade no tráfego (FortiAnalyzer)
 // ---------------------------------------------------------------
 
-export type OrigemColeta = 'AGENDADA' | 'SOB_DEMANDA'
+export type OrigemColeta = 'AGENDADA' | 'SOB_DEMANDA' | 'RETROATIVA'
 export type SituacaoColeta = 'EM_ANDAMENTO' | 'CONCLUIDA' | 'FALHOU'
 
 // Campos opcionais: o backend omite os nulos. Quem pediu e o erro técnico
@@ -344,4 +344,10 @@ export interface RegistroAlteracao {
   campo: string
   valorAnterior: string | null
   valorNovo: string | null
+}
+
+export interface ColetaRetroativa {
+  dias: number
+  inicio: string
+  fim: string
 }
