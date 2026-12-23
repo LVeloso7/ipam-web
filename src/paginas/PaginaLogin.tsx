@@ -1,15 +1,29 @@
 import { type FormEvent, useState } from 'react'
 import { Eye, EyeOff, Moon, Sun } from 'lucide-react'
 import { api, ErroApi, mensagemDeErro } from '../api/cliente'
-import { Campo } from '../components/Campo'
-import { useTema } from '../useTema'
 import type { Usuario } from '../api/tipos'
+import { Campo } from '../components/Campo'
+import { GradeEnderecos } from '../components/GradeEnderecos'
+import { Marca } from '../components/Marcas'
+import { useTema } from '../useTema'
 
 interface Props {
   aoEntrar: (usuario: Usuario) => void
   // Motivo de uma sessão encerrada pelo servidor (acesso não liberado ou desativado).
   aviso?: string | null
 }
+
+/*
+ * Produção: só o Entra ID. Desenvolvimento: usuário e senha locais.
+ * Para forçar um modo: VITE_MODO_LOGIN=senha npm run build (ou =entra npm run dev).
+ * Atenção: até a fase do Entra, o build de produção mostra um botão que ainda não funciona.
+ */
+const MODO: 'senha' | 'entra' =
+  import.meta.env.VITE_MODO_LOGIN ?? (import.meta.env.PROD ? 'entra' : 'senha')
+
+// Endereço padrão do Spring Security para iniciar o login OAuth2; "entra" é o
+// registro que será configurado no backend na fase do Entra ID.
+const URL_ENTRA = '/oauth2/authorization/entra'
 
 export function PaginaLogin({ aoEntrar, aviso = null }: Props) {
   const { tema, alternar } = useTema()
@@ -25,11 +39,9 @@ export function PaginaLogin({ aoEntrar, aviso = null }: Props) {
     setErro(null)
     setEnviando(true)
     try {
-      const resposta = await api.entrar(usuario.trim(), senha)
-      aoEntrar(resposta)
+      aoEntrar(await api.entrar(usuario.trim(), senha))
     } catch (e) {
       if (e instanceof ErroApi && e.codigo === 'DESATIVADO') {
-        // Usuário e senha corretos, mas sem cadastro ativo no IPAM.
         setErro(e.message)
       } else if (e instanceof ErroApi && e.status === 400) {
         setErro('Informe o usuário e a senha.')
@@ -47,10 +59,12 @@ export function PaginaLogin({ aoEntrar, aviso = null }: Props) {
   const proximoTema = tema === 'claro' ? 'escuro' : 'claro'
 
   return (
-    <div className="login">
+    <div className="entrada">
+      <GradeEnderecos />
+
       <button
         type="button"
-        className="tema-alternar login__tema"
+        className="menu__botao entrada__tema"
         onClick={alternar}
         aria-label={`Ativar tema ${proximoTema}`}
         title={`Ativar tema ${proximoTema}`}
@@ -58,60 +72,65 @@ export function PaginaLogin({ aoEntrar, aviso = null }: Props) {
         {tema === 'claro' ? <Moon size={18} aria-hidden="true" /> : <Sun size={18} aria-hidden="true" />}
       </button>
 
-      <main className="login__painel">
-        <svg className="login__marca" viewBox="0 0 48 48" width="48" height="48" aria-hidden="true">
-          <rect x="3" y="4" width="16" height="10" rx="2" />
-          <path d="M11 14v26M11 23h11M11 40h11" />
-          <rect x="22" y="18" width="23" height="10" rx="2" />
-          <rect x="22" y="35" width="23" height="10" rx="2" />
-        </svg>
+      <main className="entrada__centro">
+        <div className="entrada__cabeca">
+          <Marca tamanho={52} />
+          <h1 className="entrada__nome">IPAM</h1>
+          <p className="entrada__subtitulo">Gerenciamento de Endereços IP</p>
+        </div>
 
-        <h1 className="login__titulo">IPAM</h1>
-        <p className="login__subtitulo">Endereçamento de rede</p>
+        {erro && <p className="alerta entrada__alerta" role="alert">{erro}</p>}
 
-        <form className="formulario login__formulario" onSubmit={entrar} noValidate>
-          {erro && <p className="alerta" role="alert">{erro}</p>}
+        {MODO === 'entra' ? (
+          // Um link, não um botão: o login acontece numa navegação para a Microsoft e de volta.
+          <a className="botao entrada__entra" href={URL_ENTRA}>
+            <img src="/microsoft.svg" alt="" width={18} height={18} />
+            Login com Entra ID
+          </a>
+        ) : (
+          <>
+            <form className="formulario entrada__formulario" onSubmit={entrar} noValidate>
+              <Campo id="login-usuario" rotulo="Usuário">
+                <input
+                  id="login-usuario"
+                  value={usuario}
+                  onChange={(e) => setUsuario(e.target.value)}
+                  autoComplete="username"
+                  autoFocus
+                  maxLength={100}
+                />
+              </Campo>
 
-          <Campo id="login-usuario" rotulo="Usuário">
-            <input
-              id="login-usuario"
-              value={usuario}
-              onChange={(e) => setUsuario(e.target.value)}
-              autoComplete="username"
-              autoFocus
-              maxLength={100}
-            />
-          </Campo>
+              <Campo id="login-senha" rotulo="Senha">
+                <div className="campo-senha">
+                  <input
+                    id="login-senha"
+                    type={mostrarSenha ? 'text' : 'password'}
+                    value={senha}
+                    onChange={(e) => setSenha(e.target.value)}
+                    autoComplete="current-password"
+                    maxLength={200}
+                  />
+                  <button
+                    type="button"
+                    className="botao-icone"
+                    onClick={() => setMostrarSenha(!mostrarSenha)}
+                    aria-label={mostrarSenha ? 'Ocultar senha' : 'Mostrar senha'}
+                    aria-pressed={mostrarSenha}
+                  >
+                    {mostrarSenha ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
+                  </button>
+                </div>
+              </Campo>
 
-          <Campo id="login-senha" rotulo="Senha">
-            <div className="campo-senha">
-              <input
-                id="login-senha"
-                type={mostrarSenha ? 'text' : 'password'}
-                value={senha}
-                onChange={(e) => setSenha(e.target.value)}
-                autoComplete="current-password"
-                maxLength={200}
-              />
-              <button
-                type="button"
-                className="botao-icone"
-                onClick={() => setMostrarSenha(!mostrarSenha)}
-                aria-label={mostrarSenha ? 'Ocultar senha' : 'Mostrar senha'}
-                aria-pressed={mostrarSenha}
-              >
-                {mostrarSenha ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
+              <button type="submit" className="botao entrada__botao" disabled={enviando}>
+                {enviando ? 'Entrando...' : 'Entrar'}
               </button>
-            </div>
-          </Campo>
-
-          <button type="submit" className="botao login__entrar" disabled={enviando}>
-            {enviando ? 'Entrando...' : 'Entrar'}
-          </button>
-        </form>
+            </form>
+            <p className="entrada__nota">Ambiente de desenvolvimento: login local.</p>
+          </>
+        )}
       </main>
-
-      <p className="login__rodape">Acesso restrito à TI.</p>
     </div>
   )
 }

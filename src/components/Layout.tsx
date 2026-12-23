@@ -1,30 +1,30 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router'
-import { LogOut, Moon, Network, Search, Sun } from 'lucide-react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
+import {
+  Layers, LayoutDashboard, LayoutGrid, LogOut, Moon, PanelLeftClose, PanelLeftOpen,
+  Search, Sun, TriangleAlert, Settings,
+} from 'lucide-react'
+import type { ContextoLayout } from '../contextoLayout'
 import { ROTULOS_PERFIL, useSessao } from '../sessao'
 import { useTema } from '../useTema'
 import { BarraDominios } from './BarraDominios'
+import { Marca } from './Marcas'
+import { api } from '../api/cliente'
+import { useCarregar } from '../useCarregar'
 
-interface ContextoLayout {
-  definirDominioAtual: (id: number | null) => void
-  recarregarDominios: () => void
+const CHAVE_MENU = 'ipam-menu'
+
+// A escolha de recolher o menu fica no navegador de cada pessoa.
+function menuRecolhidoSalvo(): boolean {
+  try {
+    return localStorage.getItem(CHAVE_MENU) === 'recolhido'
+  } catch {
+    return false
+  }
 }
 
-// Páginas fora da rota /dominios/:id (como a da sub-rede) usam isto para
-// destacar, na barra lateral, o domínio ao qual pertencem.
-export function useDefinirDominioAtual(id: number | null | undefined) {
-  const { definirDominioAtual } = useOutletContext<ContextoLayout>()
-  useEffect(() => {
-    definirDominioAtual(id ?? null)
-    return () => definirDominioAtual(null)
-  }, [id, definirDominioAtual])
-}
-export function useRecarregarDominios() {
-  return useOutletContext<ContextoLayout>().recarregarDominios
-}
 
-const classeSecao = ({ isActive }: { isActive: boolean }) =>
-  isActive ? 'topo__secao topo__secao--ativa' : 'topo__secao'
+const classeItem = (ativo: boolean) => (ativo ? 'menu__item menu__item--ativo' : 'menu__item')
 
 export function Layout() {
   const { tema, alternar } = useTema()
@@ -34,9 +34,26 @@ export function Layout() {
   const [termo, setTermo] = useState('')
   const [dominioAtual, setDominioAtual] = useState<number | null>(null)
   const [versaoDominios, setVersaoDominios] = useState(0)
-
-  // A lista de domínios só aparece onde ajuda a navegar entre eles.
+  const [recolhido, setRecolhido] = useState(menuRecolhidoSalvo)
+  const principalRef = useRef<HTMLElement>(null)
+  const buscaRef = useRef<HTMLInputElement>(null)
+  const qualidade = useCarregar(() => api.qualidade(), [versaoDominios])
+  const totalPendencias = qualidade.dados
+    ? Object.values(qualidade.dados).reduce((soma, valor) => soma + valor, 0)
+    : 0
   const naSecaoDominios = pathname.startsWith('/dominios') || pathname.startsWith('/sub-redes')
+
+  function alternarMenu() {
+    setRecolhido((atual) => {
+      const novo = !atual
+      try {
+        localStorage.setItem(CHAVE_MENU, novo ? 'recolhido' : 'aberto')
+      } catch {
+        // Sem armazenamento (modo privado restrito): vale só nesta sessão.
+      }
+      return novo
+    })
+  }
 
   function buscar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault()
@@ -45,90 +62,138 @@ export function Layout() {
       navegar(`/busca?q=${encodeURIComponent(texto)}`)
     }
   }
-  const principalRef = useRef<HTMLElement>(null)
 
-  // A rolagem agora é do <main>, não da janela: volta ao topo a cada página.
+  // A rolagem é do <main>, não da janela: volta ao topo a cada página.
   useEffect(() => {
     principalRef.current?.scrollTo(0, 0)
   }, [pathname])
 
+  // "/" leva à busca, exceto quando a pessoa está digitando em outro campo.
+  useEffect(() => {
+    function aoTeclar(evento: KeyboardEvent) {
+      if (evento.key !== '/' || evento.ctrlKey || evento.metaKey || evento.altKey) return
+      const alvo = evento.target as HTMLElement | null
+      const digitando = alvo?.closest('input, textarea, select, [contenteditable="true"]')
+      if (digitando) return
+      evento.preventDefault()
+      buscaRef.current?.focus()
+    }
+    window.addEventListener('keydown', aoTeclar)
+    return () => window.removeEventListener('keydown', aoTeclar)
+  }, [])
+
   const proximoTema = tema === 'claro' ? 'escuro' : 'claro'
-    const contexto: ContextoLayout = {
+  const contexto: ContextoLayout = {
     definirDominioAtual: setDominioAtual,
     recarregarDominios: () => setVersaoDominios((v) => v + 1),
   }
 
   return (
     <div className="app">
-      <header className="topo">
-        <Link to="/" className="topo__marca">
-          <Network size={20} aria-hidden="true" />
-          <span className="topo__nome">IPAM</span>
-          <span className="topo__descricao">Grupo Aço Cearense</span>
-        </Link>
-
-        <nav className="topo__secoes" aria-label="Seções">
-          <NavLink
-            to="/"
-            end
-            className={() =>
-              pathname === '/' || pathname.startsWith('/pendencias')
-                ? 'topo__secao topo__secao--ativa'
-                : 'topo__secao'}
-          >
-            Painel
-          </NavLink>
-          <NavLink
-            to="/dominios"
-            className={() => (naSecaoDominios ? 'topo__secao topo__secao--ativa' : 'topo__secao')}
-          >
-            Domínios
-          </NavLink>
-          <NavLink to="/vlans-padrao" className={classeSecao}>VLANs padrão</NavLink>
-          {podeAdministrar && (
-            <NavLink to="/usuarios" className={classeSecao}>Administração</NavLink>
+      <nav className={recolhido ? 'menu menu--recolhido' : 'menu'} aria-label="Principal">
+        <div className="menu__topo">
+          {!recolhido && (
+            <Link to="/" className="menu__marca">
+              <Marca />
+              <span>IPAM</span>
+            </Link>
           )}
-        </nav>
-
-        <form className="busca" role="search" onSubmit={buscar}>
-          <Search size={16} className="busca__icone" aria-hidden="true" />
-          <label htmlFor="campo-busca" className="visualmente-oculto">
-            Buscar IP, CIDR, hostname ou descrição
-          </label>
-          <input
-            id="campo-busca"
-            type="search"
-            value={termo}
-            onChange={(evento) => setTermo(evento.target.value)}
-            placeholder="Buscar IP, CIDR, hostname ou descrição"
-          />
-        </form>
-
-        <div className="topo__acoes">
           <button
             type="button"
-            className="topo__botao"
+            className="menu__alternar"
+            onClick={alternarMenu}
+            aria-expanded={!recolhido}
+            aria-label={recolhido ? 'Expandir menu' : 'Recolher menu'}
+            title={recolhido ? 'Expandir menu' : 'Recolher menu'}
+          >
+            {recolhido
+              ? <PanelLeftOpen size={18} aria-hidden="true" />
+              : <PanelLeftClose size={18} aria-hidden="true" />}
+          </button>
+        </div>
+
+        <div className="menu__secoes">
+          <NavLink to="/" end className={({ isActive }) => classeItem(isActive)} title="Painel">
+            <LayoutDashboard size={18} aria-hidden="true" />
+            <span className="menu__rotulo">Painel</span>
+          </NavLink>
+          <NavLink to="/dominios" className={() => classeItem(naSecaoDominios)} title="Domínios">
+            <LayoutGrid size={18} aria-hidden="true" />
+            <span className="menu__rotulo">Domínios</span>
+          </NavLink>
+          <NavLink to="/vlans-padrao" className={({ isActive }) => classeItem(isActive)} title="VLANs padrão">
+            <Layers size={18} aria-hidden="true" />
+            <span className="menu__rotulo">VLANs padrão</span>
+          </NavLink>
+          <NavLink to="/pendencias" className={({ isActive }) => classeItem(isActive)} title="Pendências">
+            <TriangleAlert size={18} aria-hidden="true" />
+            <span className="menu__rotulo">
+              Pendências
+              {totalPendencias > 0 && <span className="visualmente-oculto">: {totalPendencias} abertas</span>}
+            </span>
+            {totalPendencias > 0 && (
+              <>
+                <span className="menu__contagem" aria-hidden="true">{totalPendencias.toLocaleString('pt-BR')}</span>
+                <span className="menu__marcador" aria-hidden="true" />
+              </>
+            )}
+          </NavLink>
+        </div>
+
+        {!recolhido && <BarraDominios dominioAtual={dominioAtual} versao={versaoDominios} />}
+
+        {podeAdministrar && (
+          <div className="menu__secoes menu__secoes--fim">
+            <NavLink to="/ajustes" className={({ isActive }) => classeItem(isActive)} title="Ajustes">
+              <Settings size={18} aria-hidden="true" />
+              <span className="menu__rotulo">Ajustes</span>
+            </NavLink>
+          </div>
+        )}
+
+        <div className="menu__rodape">
+          <span className="menu__avatar" aria-hidden="true">
+            {usuario.slice(0, 2).toUpperCase()}
+          </span>
+          {!recolhido && (
+            <span className="menu__usuario">
+              <span className="menu__usuario-nome" title={usuario}>{usuario}</span>
+              <span className="menu__usuario-perfil">{ROTULOS_PERFIL[perfil]}</span>
+            </span>
+          )}
+          <button
+            type="button"
+            className="menu__botao"
             onClick={alternar}
             aria-label={`Ativar tema ${proximoTema}`}
             title={`Ativar tema ${proximoTema}`}
           >
             {tema === 'claro' ? <Moon size={16} aria-hidden="true" /> : <Sun size={16} aria-hidden="true" />}
           </button>
-
-          <span className="topo__usuario">
-            <span className="topo__avatar" aria-hidden="true">{usuario.slice(0, 2).toUpperCase()}</span>
-            <span className="topo__usuario-nome">{usuario}</span>
-            <span className="topo__perfil">{ROTULOS_PERFIL[perfil]}</span>
-          </span>
-
-          <button type="button" className="topo__botao" onClick={sair} aria-label="Sair" title="Sair">
+          <button type="button" className="menu__botao" onClick={sair} aria-label="Sair" title="Sair">
             <LogOut size={16} aria-hidden="true" />
           </button>
         </div>
-      </header>
+      </nav>
 
-      <div className="corpo">
-        {naSecaoDominios && <BarraDominios dominioAtual={dominioAtual} versao={versaoDominios} />}
+      <div className="principal">
+        <div className="barra-busca">
+          <form className="busca" role="search" onSubmit={buscar}>
+            <Search size={16} className="busca__icone" aria-hidden="true" />
+            <label htmlFor="campo-busca" className="visualmente-oculto">
+              Buscar IP, CIDR, hostname ou descrição
+            </label>
+            <input
+              ref={buscaRef}
+              id="campo-busca"
+              type="search"
+              value={termo}
+              onChange={(evento) => setTermo(evento.target.value)}
+              placeholder="Buscar IP, CIDR, hostname ou descrição"
+            />
+            <kbd className="busca__tecla" aria-hidden="true">/</kbd>
+          </form>
+        </div>
         <main className="painel" ref={principalRef}>
           <Outlet context={contexto} />
         </main>

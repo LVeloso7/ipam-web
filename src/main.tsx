@@ -1,8 +1,9 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { createBrowserRouter } from 'react-router'
+import { createBrowserRouter, Navigate } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import '@fontsource-variable/ibm-plex-sans'
+import '@fontsource-variable/archivo'
+import '@fontsource-variable/google-sans-code'
 import './index.css'
 import { PaginaVlansPadrao } from './paginas/PaginaVlansPadrao'
 import { PaginaBusca } from './paginas/PaginaBusca'
@@ -11,7 +12,7 @@ import { PaginaNaoEncontrada } from './paginas/PaginaNaoEncontrada'
 import { PaginaPainel } from './paginas/PaginaPainel'
 import { PaginaDominio } from './paginas/PaginaDominio'
 import { PaginaSubRede } from './paginas/PaginaSubRede'
-import { ProvedorSessao } from './sessao'
+import { ProvedorSessao } from './ProvedorSessao'
 import { PaginaUsuarios } from './paginas/PaginaUsuarios'
 import { PaginaDominios } from './paginas/PaginaDominios'
 import { PaginaPendencias } from './paginas/PaginaPendencias'
@@ -26,7 +27,8 @@ const router = createBrowserRouter([
       { path: 'sub-redes/:subRedeId', element: <PaginaSubRede /> },
       { path: '*', element: <PaginaNaoEncontrada /> },
       { path: 'vlans-padrao', element: <PaginaVlansPadrao /> },
-      { path: 'usuarios', element: <PaginaUsuarios /> },
+      { path: 'ajustes', element: <PaginaUsuarios /> },
+      { path: 'usuarios', element: <Navigate to="/ajustes" replace /> },
       { path: 'dominios', element: <PaginaDominios /> },
       { path: 'pendencias', element: <PaginaPendencias /> },
     ],

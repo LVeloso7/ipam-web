@@ -3,14 +3,20 @@ import { Link } from 'react-router'
 import type { EnderecoIp, SubRede } from '../api/tipos'
 import { faixaIpv4, ipParaNumero, numeroParaIp } from '../ipv4'
 import { Cidr } from './Cidr'
-import { ROTULOS_STATUS } from './SeloStatus'
+import { ROTULOS_STATUS } from '../rotulos'
 
 interface Props {
   subRede: SubRede
   ips: EnderecoIp[]
   filhas: SubRede[]
   aoCadastrar: (endereco: string) => void
-  aoEditar: (ip: EnderecoIp) => void
+  aoSelecionar: (ip: EnderecoIp) => void
+  // IP descoberto que ainda é novidade para quem olha. Sem isto, vale a origem.
+  ehNovo?: (ip: EnderecoIp) => boolean
+  // IP com a ficha aberta: ganha contorno no mapa.
+  selecionado?: string | null
+  // Endereços vistos pela coleta. null: sem coleta, o mapa não distingue ativos de inativos.
+  vistos?: Set<string> | null
   somenteLeitura?: boolean
 }
 
@@ -20,7 +26,7 @@ type Item =
   | { tipo: 'indisponivel'; numero: number; motivo: string }
   | { tipo: 'filha'; numero: number; tamanho: number; filha: SubRede }
 
-const COLUNAS = 16
+const COLUNAS = 32
 const TAMANHO_BLOCO = 256
 const MENOR_PREFIXO_COM_MAPA = 22
 const PASSOS: Record<string, number> = {
@@ -30,7 +36,23 @@ const PASSOS: Record<string, number> = {
   ArrowUp: -COLUNAS,
 }
 
-export function MapaEnderecos({ subRede, ips, filhas, somenteLeitura = false, aoCadastrar, aoEditar }: Props) {
+// Situação de atividade de um IP cadastrado, para a cor da célula.
+function atividadeDo(
+  ip: EnderecoIp,
+  vistos: Set<string> | null | undefined,
+  ehNovo?: (ip: EnderecoIp) => boolean,
+): { classe: string; texto: string } | null {
+  const novo = ehNovo ? ehNovo(ip) : ip.origem === 'DESCOBERTO'
+  if (novo) return { classe: 'descoberto', texto: 'descoberto pela coleta' }
+  if (!vistos || ip.status !== 'EM_USO' || ip.gateway) return null
+  return vistos.has(ip.endereco)
+    ? { classe: 'ativo', texto: 'ativo no tráfego' }
+    : { classe: 'inativo', texto: 'sem atividade' }
+}
+
+export function MapaEnderecos({
+  subRede, ips, filhas, selecionado = null, vistos = null, somenteLeitura = false, ehNovo, aoCadastrar, aoSelecionar,
+}: Props) {
   const faixa = useMemo(() => faixaIpv4(subRede.cidr), [subRede.cidr])
   const [focado, setFocado] = useState<number | null>(null)
   const grade = useRef<HTMLDivElement>(null)
@@ -100,9 +122,9 @@ export function MapaEnderecos({ subRede, ips, filhas, somenteLeitura = false, ao
   }, [faixa, ips, filhas, blocosVisiveis])
 
   // A única célula alcançável pelo Tab: a última focada, ou a primeira clicável.
-  // Em modo de leitura, só os links das sub-redes contidas recebem foco.
+  // IPs sempre abrem a ficha; livres só são clicáveis para quem pode cadastrar.
   const ehFocavel = (item: Item) =>
-    item.tipo === 'filha' || (!somenteLeitura && item.tipo !== 'indisponivel')
+    item.tipo === 'filha' || item.tipo === 'ip' || (!somenteLeitura && item.tipo === 'livre')
 
   const primeiraFocavel =
     itensPorBloco.flatMap((bloco) => bloco.itens).find(ehFocavel)?.numero ?? null
@@ -131,18 +153,14 @@ export function MapaEnderecos({ subRede, ips, filhas, somenteLeitura = false, ao
 
   // Retornos antecipados: sempre depois de todos os hooks.
   if (!faixa) {
-    return (
-      <p className="vazio">
-        O mapa está disponível apenas para redes IPv4. Os endereços desta rede estão na lista acima.
-      </p>
-    )
+    return <p className="vazio">O mapa está disponível apenas para redes IPv4.</p>
   }
 
   if (!exibirMapa) {
     return (
       <p className="vazio">
         O mapa é exibido para redes de até /22 (1.024 endereços). Esta é uma rede de agregação:
-        os endereços ficam nas sub-redes contidas, listadas acima, cada uma com o próprio mapa.
+        os endereços ficam nas sub-redes contidas, cada uma com o próprio mapa.
       </p>
     )
   }
@@ -177,57 +195,40 @@ export function MapaEnderecos({ subRede, ips, filhas, somenteLeitura = false, ao
             className={ocupaLinhasInteiras ? 'mapa__filha mapa__filha--linhas' : 'mapa__filha'}
             style={
               ocupaLinhasInteiras
-                ? { gridColumn: '1 / -1', gridRow: `span ${Math.min(linhasProporcionais, 2)}` }
+                ? { gridColumn: '1 / -1', gridRow: `span ${Math.min(Math.ceil(linhasProporcionais), 2)}` }
                 : { gridColumn: `span ${item.tamanho}` }
             }
             aria-label={`Sub-rede contida ${item.filha.cidr}${item.filha.descricao ? `, ${item.filha.descricao}` : ''
               }, endereços .${primeiro} a .${ultimo}, ${percentual}% ocupada`}
             {...propriedadesFoco(item.numero)}
           >
-            <span className="mapa__filha-linha">
-              <span className="mapa__filha-cidr">
-                <Cidr cidr={item.filha.cidr} />
-              </span>
-              {item.filha.descricao && (
-                <span className="mapa__filha-descricao">{item.filha.descricao}</span>
-              )}
-            </span>
-            {linhasProporcionais >= 2 && (
-              <span className="mapa__filha-linha mapa__filha-detalhe">
-                Endereços .{primeiro} a .{ultimo} ({item.tamanho.toLocaleString('pt-BR')}),{' '}
-                {percentual}% ocupada
-              </span>
-            )}
+            <span className="mapa__filha-cidr"><Cidr cidr={item.filha.cidr} /></span>
+            {item.filha.descricao && <span className="mapa__filha-descricao">{item.filha.descricao}</span>}
           </Link>
         )
       }
 
       case 'ip': {
         const { ip } = item
-        const descricao = `${ip.endereco}, ${ip.hostname ?? 'sem hostname'}, ${ROTULOS_STATUS[ip.status]}${ip.gateway ? ', gateway' : ''
-          }`
-        if (somenteLeitura) {
-          return (
-            <span
-              key={item.numero}
-              className={`mapa__celula mapa__celula--${ip.status.toLowerCase()}${ip.gateway ? ' mapa__celula--gateway' : ''
-                }`}
-              title={descricao}
-            >
-              {octeto}
-              <span className="visualmente-oculto">, {descricao}</span>
-            </span>
-          )
-        }
+        const atividade = atividadeDo(ip, vistos, ehNovo)
+        const descricao = `${ip.endereco}, ${ip.hostname ?? 'sem hostname'}, ${ROTULOS_STATUS[ip.status]}`
+          + `${ip.gateway ? ', gateway' : ''}${atividade ? `, ${atividade.texto}` : ''}`
+        const classes = [
+          'mapa__celula',
+          `mapa__celula--${ip.status.toLowerCase()}`,
+          atividade && `mapa__celula--${atividade.classe}`,
+          ip.gateway && 'mapa__celula--gateway',
+          ip.endereco === selecionado && 'mapa__celula--selecionada',
+        ].filter(Boolean).join(' ')
         return (
           <button
             key={item.numero}
             type="button"
-            className={`mapa__celula mapa__celula--${ip.status.toLowerCase()}${ip.gateway ? ' mapa__celula--gateway' : ''
-              }`}
-            onClick={() => aoEditar(ip)}
+            className={classes}
+            onClick={() => aoSelecionar(ip)}
             title={descricao}
-            aria-label={`${descricao}. Editar`}
+            aria-label={`${descricao}. Ver ficha`}
+            aria-current={ip.endereco === selecionado ? 'true' : undefined}
             {...propriedadesFoco(item.numero)}
           >
             {octeto}
@@ -273,14 +274,21 @@ export function MapaEnderecos({ subRede, ips, filhas, somenteLeitura = false, ao
   }
 
   return (
-    <div className="mapa">
+    <div className="mapa mapa--compacto">
       <ul className="mapa__legenda" aria-label="Legenda do mapa">
-        <li><span className="mapa__amostra mapa__celula--em_uso" />Em uso</li>
+        {vistos ? (
+          <>
+            <li><span className="mapa__amostra mapa__celula--ativo" />Em uso e ativo</li>
+            <li><span className="mapa__amostra mapa__celula--inativo" />Em uso, sem atividade</li>
+          </>
+        ) : (
+          <li><span className="mapa__amostra mapa__celula--em_uso" />Em uso</li>
+        )}
+        <li><span className="mapa__amostra mapa__celula--descoberto" />Descoberto</li>
         <li><span className="mapa__amostra mapa__celula--reservado" />Reservado</li>
         <li><span className="mapa__amostra mapa__celula--dhcp" />DHCP</li>
         <li><span className="mapa__amostra mapa__celula--em_uso mapa__celula--gateway" />Gateway</li>
         <li><span className="mapa__amostra mapa__celula--livre" />Livre</li>
-        <li><span className="mapa__amostra mapa__celula--indisponivel" />Rede e broadcast</li>
         <li><span className="mapa__amostra mapa__amostra--filha" />Sub-rede contida</li>
       </ul>
 
@@ -294,8 +302,7 @@ export function MapaEnderecos({ subRede, ips, filhas, somenteLeitura = false, ao
               <div
                 className="mapa__grade"
                 role="group"
-                aria-label={`Endereços de ${quantidadeBlocos > 1 ? `${numeroParaIp(bloco.inicio)}/24` : subRede.cidr
-                  }`}
+                aria-label={`Endereços de ${quantidadeBlocos > 1 ? `${numeroParaIp(bloco.inicio)}/24` : subRede.cidr}`}
               >
                 {bloco.itens.map(renderizar)}
               </div>
@@ -306,8 +313,8 @@ export function MapaEnderecos({ subRede, ips, filhas, somenteLeitura = false, ao
 
       <p className="mapa__instrucao">
         {somenteLeitura
-          ? 'Passe o mouse sobre um endereço para ver os detalhes.'
-          : 'Clique num endereço livre para cadastrá-lo. Pelo teclado, use Tab para entrar no mapa e as setas para percorrê-lo.'}
+          ? 'Clique num endereço para ver a ficha. Pelo teclado: Tab para entrar no mapa, setas para percorrer.'
+          : 'Clique num endereço para ver a ficha, ou num livre para cadastrá-lo. Pelo teclado: Tab e setas.'}
       </p>
     </div>
   )

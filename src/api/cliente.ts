@@ -2,7 +2,7 @@ import type {
   EnderecoIp, ProblemDetail, ProximoIp, Resumo, Dominio, SubRede, Vrf, ResultadoBusca, NovoDominio, NovaSubRede, Vlan,
   Usuario, DadosVlan, VlanPadrao, DadosIp, NovoIp, RegistroAuditoria, UsuarioIpam, Perfil, VlanResumo, DominioOcupacao, Qualidade,
   Pendencias, TipoPendencia, RegistroExclusao, PreviaExclusaoSubRede, PreviaExclusaoDominio, AtividadeSubRede, Coleta,
-  FichaIp, RegistroAlteracao, ColetaRetroativa,
+  FichaIp, RegistroAlteracao, ColetaRetroativa, AtividadePainel,
 } from './tipos'
 
 export class ErroApi extends Error {
@@ -128,6 +128,7 @@ export const api = {
   ocupacaoPorDominio: () => requisicao<DominioOcupacao[]>('/painel/dominios'),
 
   qualidade: () => requisicao<Qualidade>('/painel/qualidade'),
+  atividadePainel: () => requisicao<AtividadePainel>('/painel/atividade'),
 
   listarVrfs: () => requisicao<Vrf[]>('/vrfs'),
 
@@ -138,7 +139,8 @@ export const api = {
     requisicao<SubRede[]>(`/dominios/${dominioId}/sub-redes`),
 
   buscarSubRede: (id: number) => requisicao<SubRede>(`/sub-redes/${id}`),
-  listarCriticas: () => requisicao<SubRede[]>('/sub-redes/criticas'),
+  listarCriticas: (incluirPequenas = false) =>
+    requisicao<SubRede[]>(`/sub-redes/criticas?incluirPequenas=${incluirPequenas}`),
 
   listarIpsDaSubRede: (subRedeId: number) =>
     requisicao<EnderecoIp[]>(`/sub-redes/${subRedeId}/ips`),
@@ -209,7 +211,7 @@ export const api = {
   },
 
   listarUsuarios: () => requisicao<UsuarioIpam[]>('/usuarios'),
-    cadastrarUsuario: (email: string, perfil: Perfil) =>
+  cadastrarUsuario: (email: string, perfil: Perfil) =>
     requisicao<UsuarioIpam>('/usuarios', {
       method: 'POST',
       body: JSON.stringify({ email, perfil }),

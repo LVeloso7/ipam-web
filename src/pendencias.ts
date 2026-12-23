@@ -14,7 +14,7 @@ export const PENDENCIAS: Record<TipoPendencia, InfoPendencia> = {
   },
   SUB_REDES_SEM_VLAN: {
     rotulo: 'Sub-redes sem VLAN',
-    explicacao: 'Sem a VLAN, não dá para saber em que segmento físico a rede está.',
+    explicacao: '',
     campo: 'subRedesSemVlan',
   },
   SUB_REDES_SEM_IPS: {
@@ -29,7 +29,7 @@ export const PENDENCIAS: Record<TipoPendencia, InfoPendencia> = {
   },
   IPS_SEM_RESPONSAVEL: {
     rotulo: 'IPs sem responsável',
-    explicacao: 'Ninguém a quem perguntar se o endereço ainda é usado.',
+    explicacao: '',
     campo: 'ipsSemResponsavel',
   },
   IPS_PARA_REVISAR: {
@@ -39,7 +39,7 @@ export const PENDENCIAS: Record<TipoPendencia, InfoPendencia> = {
   },
   IPS_DESCOBERTOS: {
     rotulo: 'IPs descobertos para revisar',
-    explicacao: 'Cadastrados pela coleta. Edite para torná-los permanentes; sem tráfego por 30 dias, saem sozinhos.',
+    explicacao: 'Cadastrados pela coleta. Edite para torná-los permanentes. Sem tráfego por 30 dias, saem sozinhos.',
     campo: 'ipsDescobertos',
   },
   IPS_NUNCA_VISTOS: {

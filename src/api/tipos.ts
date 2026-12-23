@@ -187,12 +187,23 @@ export interface RegistroAuditoria {
   motivo: string | null
 }
 
+export interface BlocoMapa {
+  subRedeId: number
+  cidr: string
+  prefixo: number
+  percentual: number
+}
+
 export interface DominioOcupacao {
   dominioId: number
   nome: string
+  descricao: string | null
   subRedes: number
   enderecosIp: number
+  vlans: number
+  acimaDe85: number
   ocupacao: Ocupacao
+  mapa: BlocoMapa[]
 }
 
 export interface Qualidade {
@@ -350,4 +361,21 @@ export interface ColetaRetroativa {
   dias: number
   inicio: string
   fim: string
+}
+
+export interface IpsPorHora {
+  inicio: string
+  ips: number | null
+}
+
+// Campos opcionais: somem enquanto não houve nenhuma coleta concluída.
+export interface AtividadePainel {
+  ultimaColetaEm?: string
+  consultasUltimaColeta?: number
+  ativosUltimaHora?: number
+  descobertosUltimaColeta?: number
+  expirados24h: number
+  coletas24h: number
+  coletasConcluidas24h: number
+  porHora: IpsPorHora[]
 }

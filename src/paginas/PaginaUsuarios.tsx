@@ -1,15 +1,15 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { ShieldCheck, UserCheck, UserPlus, UserX, History } from 'lucide-react'
+import { History, RefreshCw, ShieldCheck, UserCheck, UserPlus, UserX } from 'lucide-react'
 import { api, mensagemDeErro } from '../api/cliente'
 import type { AcaoAuditoria, Coleta, Perfil, SituacaoColeta, UsuarioIpam } from '../api/tipos'
 import { DialogoAcessoUsuario } from '../components/DialogoAcessoUsuario'
+import { DialogoConfirmacao } from '../components/DialogoConfirmacao'
+import { DialogoNovoUsuario } from '../components/DialogoNovoUsuario'
 import { EsqueletoTabela, EsqueletoTitulo } from '../components/Esqueleto'
 import { formatarData } from '../formatar'
 import { ROTULOS_PERFIL, useSessao } from '../sessao'
 import { useCarregar } from '../useCarregar'
-import { DialogoConfirmacao } from '../components/DialogoConfirmacao'
-import { DialogoNovoUsuario } from '../components/DialogoNovoUsuario'
 
 type TipoAcao = 'perfil' | 'desativar' | 'reativar'
 type Aba = 'usuarios' | 'historico' | 'exclusoes' | 'alteracoes' | 'coletas'
@@ -19,12 +19,12 @@ interface AcaoAberta {
   alvo: UsuarioIpam
 }
 
-const ABAS: { aba: Aba; rotulo: string }[] = [
-  { aba: 'usuarios', rotulo: 'Usuários' },
-  { aba: 'historico', rotulo: 'Histórico de acessos' },
-  { aba: 'exclusoes', rotulo: 'Exclusões' },
-  { aba: 'alteracoes', rotulo: 'Alterações' },
-  { aba: 'coletas', rotulo: 'Coletas' },
+const ABAS: { aba: Aba; rotulo: string; subtitulo: string }[] = [
+  { aba: 'usuarios', rotulo: 'Usuários', subtitulo: 'Quem acessa o IPAM e com qual perfil' },
+  { aba: 'historico', rotulo: 'Histórico de acessos', subtitulo: 'Cadastros, mudanças de perfil e desativações' },
+  { aba: 'exclusoes', rotulo: 'Exclusões', subtitulo: 'Domínios e sub-redes excluídos, com autor e motivo' },
+  { aba: 'alteracoes', rotulo: 'Alterações', subtitulo: 'Mudanças de nome e descrição de domínios' },
+  { aba: 'coletas', rotulo: 'Coletas', subtitulo: 'Coletas de atividade no FortiAnalyzer' },
 ]
 
 const ROTULOS_ACAO: Record<AcaoAuditoria, string> = {
@@ -35,10 +35,16 @@ const ROTULOS_ACAO: Record<AcaoAuditoria, string> = {
   REATIVACAO: 'Reativação',
 }
 
-const SITUACAO_COLETA: Record<SituacaoColeta, { rotulo: string; classe: string }> = {
-  EM_ANDAMENTO: { rotulo: 'Em andamento', classe: 'selo' },
-  CONCLUIDA: { rotulo: 'Concluída', classe: 'selo selo--ativo' },
-  FALHOU: { rotulo: 'Falhou', classe: 'selo selo--inativo' },
+const DESCRICOES_PERFIL: Record<Perfil, string> = {
+  LEITURA: 'Consulta tudo e pede atualização da atividade.',
+  OPERACAO: 'Cadastra e edita sub-redes, IPs e VLANs.',
+  ADMINISTRACAO: 'Gerencia usuários, domínios, históricos e coletas.',
+}
+
+const SITUACAO_COLETA: Record<SituacaoColeta, string> = {
+  EM_ANDAMENTO: 'Em andamento',
+  CONCLUIDA: 'Concluída',
+  FALHOU: 'Falhou',
 }
 
 const ROTULOS_CAMPO: Record<string, string> = {
@@ -71,6 +77,15 @@ function duracao(coleta: Coleta): string {
     (new Date(coleta.concluidaEm).getTime() - new Date(coleta.iniciadaEm).getTime()) / 1000))
   const minutos = Math.floor(segundos / 60)
   return minutos > 0 ? `${minutos} min ${segundos % 60} s` : `${segundos} s`
+}
+
+// Estimativa da retroativa: cerca de 7 minutos por dia (medido na primeira execução).
+function estimativa(dias: number): string {
+  const minutos = dias * 7
+  if (minutos < 60) return `cerca de ${minutos} min`
+  const horas = Math.floor(minutos / 60)
+  const resto = minutos % 60
+  return resto > 0 ? `cerca de ${horas} h ${resto} min` : `cerca de ${horas} h`
 }
 
 export function PaginaUsuarios() {
@@ -108,11 +123,7 @@ export function PaginaUsuarios() {
   const [erroColeta, setErroColeta] = useState<string | null>(null)
 
   if (!podeAdministrar) {
-    return (
-      <p className="alerta" role="alert">
-        A gestão de usuários está disponível apenas para administradores.
-      </p>
-    )
+    return <p className="alerta" role="alert">Os ajustes está disponível apenas para administradores.</p>
   }
 
   if (usuarios.carregando && !usuarios.dados) {
@@ -125,6 +136,7 @@ export function PaginaUsuarios() {
   }
 
   const ehEu = (u: UsuarioIpam) => u.login === eu.toLowerCase()
+  const infoAba = ABAS.find((a) => a.aba === aba)!
 
   function concluir(mensagem: string) {
     setAcao(null)
@@ -138,7 +150,7 @@ export function PaginaUsuarios() {
     setErroColeta(null)
     try {
       const r = await api.iniciarColetaRetroativa(diasRetroativa)
-      setAviso(`Coleta retroativa iniciada: ${r.dias} dia(s), um por vez. As janelas aparecem nesta tabela conforme terminam.`)
+      setAviso(`Coleta retroativa iniciada: ${r.dias} dia(s), um por vez. As janelas aparecem na tabela conforme terminam.`)
       coletas.recarregar()
     } catch (e) {
       setErroColeta(mensagemDeErro(e))
@@ -147,15 +159,44 @@ export function PaginaUsuarios() {
     }
   }
 
+  const listaUsuarios = usuarios.dados ?? []
+  const ativos = listaUsuarios.filter((u) => u.ativo).length
+
+  // Média de consultas das agendadas concluídas: mostra o efeito da coleta mais leve.
+  const agendadas = (coletas.dados ?? []).filter((c) => c.origem === 'AGENDADA' && c.situacao === 'CONCLUIDA')
+  const mediaConsultas = agendadas.length > 0
+    ? Math.round(agendadas.reduce((soma, c) => soma + c.consultas, 0) / agendadas.length)
+    : null
+
+  function tabelaAuditoria(conteudo: React.ReactNode, carregando: boolean, vazio: boolean, nota: string) {
+    return (
+      <section className="quadro">
+        {carregando ? <EsqueletoTabela colunas={6} /> : vazio ? (
+          <p className="vazio quadro__mensagem quadro__mensagem--topo">Nenhum registro.</p>
+        ) : (
+          <div className="tabela-rolagem tabela-rolagem--embutida tabela-rolagem--sem-linha">{conteudo}</div>
+        )}
+        <p className="nota quadro__mensagem quadro__mensagem--rodape">{nota}</p>
+      </section>
+    )
+  }
+
   return (
     <section>
       <div className="cabecalho-pagina">
         <div>
-          <h1 className="titulo">Administração</h1>
+          <h1 className="titulo">Ajustes</h1>
+          <p className="subtitulo">{infoAba.subtitulo}</p>
         </div>
+        {aba === 'usuarios' && (
+          <button type="button" className="botao" onClick={() => setCadastrando(true)}>
+            <UserPlus size={16} aria-hidden="true" />
+            Cadastrar usuário
+          </button>
+        )}
       </div>
 
-      <nav className="abas" aria-label="Administração">
+      <nav className="abas" aria-label="Ajustes">
         {ABAS.map(({ aba: a, rotulo }) => (
           <Link
             key={a}
@@ -168,101 +209,111 @@ export function PaginaUsuarios() {
         ))}
       </nav>
 
-      {aviso && <p className="aviso" role="status">{aviso}</p>}
+      <div className="abas__conteudo">
+        {aviso && <p className="aviso" role="status">{aviso}</p>}
 
-      {aba === 'usuarios' ? (
-        <>
-          <div className="comandos">
-            <div className="comandos__grupo">
-              <button type="button" className="botao" onClick={() => setCadastrando(true)}>
-                <UserPlus size={16} aria-hidden="true" />
-                Cadastrar usuário
-              </button>
-            </div>
-          </div>
-          {usuarios.erro && <p className="alerta" role="alert">{usuarios.erro}</p>}
-          <div className="tabela-rolagem">
-            <table className="tabela">
-              <thead>
-                <tr>
-                  <th scope="col">Usuário</th>
-                  <th scope="col">Perfil</th>
-                  <th scope="col">Situação</th>
-                  <th scope="col">Último acesso</th>
-                  <th scope="col">Cadastro</th>
-                  <th scope="col"><span className="visualmente-oculto">Ações</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {(usuarios.dados ?? []).map((u) => (
-                  <tr key={u.id} className={u.ativo ? undefined : 'linha--inativa'}>
-                    <td>
-                      {u.login}
-                      {ehEu(u) && <span className="selo selo--voce">Você</span>}
-                    </td>
-                    <td><span className="selo selo--perfil">{ROTULOS_PERFIL[u.perfil]}</span></td>
-                    <td>
-                      <span className={u.ativo ? 'selo selo--ativo' : 'selo selo--inativo'}>
-                        {u.ativo ? 'Ativo' : 'Desativado'}
-                      </span>
-                    </td>
-                    <td>{u.ultimoAcesso ? formatarData(u.ultimoAcesso) : '—'}</td>
-                    <td>{formatarData(u.criadoEm)}</td>
-                    <td className="celula-acoes">
-                      {ehEu(u) ? (
-                        <span className="nota-acoes">Seu acesso</span>
-                      ) : (
-                        <>
-                          <button
-                            type="button"
-                            className="botao-icone"
-                            onClick={() => setAcao({ tipo: 'perfil', alvo: u })}
-                            aria-label={`Alterar perfil de ${u.login}`}
-                            title="Alterar perfil"
-                          >
-                            <ShieldCheck size={16} aria-hidden="true" />
-                          </button>
-                          {u.ativo ? (
-                            <button
-                              type="button"
-                              className="botao-icone"
-                              onClick={() => setAcao({ tipo: 'desativar', alvo: u })}
-                              aria-label={`Desativar ${u.login}`}
-                              title="Desativar acesso"
-                            >
-                              <UserX size={16} aria-hidden="true" />
-                            </button>
+        {aba === 'usuarios' ? (
+          <div className="grade-lateral">
+            <section className="quadro grade-lateral__principal" aria-labelledby="titulo-usuarios">
+              <div className="quadro__cabecalho">
+                <h2 id="titulo-usuarios" className="quadro__titulo">
+                  Usuários
+                  <span className="quadro__contagem">{listaUsuarios.length} cadastrados, {ativos} ativos</span>
+                </h2>
+              </div>
+              {usuarios.erro && <p className="alerta quadro__mensagem" role="alert">{usuarios.erro}</p>}
+              <div className="tabela-rolagem tabela-rolagem--embutida">
+                <table className="tabela">
+                  <thead>
+                    <tr>
+                      <th scope="col">Usuário</th>
+                      <th scope="col">Perfil</th>
+                      <th scope="col">Situação</th>
+                      <th scope="col">Último acesso</th>
+                      <th scope="col">Cadastro</th>
+                      <th scope="col"><span className="visualmente-oculto">Ações</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {listaUsuarios.map((u) => (
+                      <tr key={u.id} className={u.ativo ? undefined : 'linha--inativa'}>
+                        <td>
+                          {u.login}
+                        </td>
+                        <td><span className={`perfil perfil--${u.perfil.toLowerCase()}`}>{ROTULOS_PERFIL[u.perfil]}</span></td>
+                        <td>
+                          <span className={u.ativo ? 'situacao situacao--ativa' : 'situacao situacao--inativa'}>
+                            {u.ativo ? 'Ativo' : 'Desativado'}
+                          </span>
+                        </td>
+                        <td className="celula-data">{u.ultimoAcesso ? formatarData(u.ultimoAcesso) : 'Nunca acessou'}</td>
+                        <td className="celula-data">{formatarData(u.criadoEm)}</td>
+                        <td className="celula-acoes">
+                          {ehEu(u) ? (
+                            <span className="nota-acoes">Seu acesso</span>
                           ) : (
-                            <button
-                              type="button"
-                              className="botao-icone"
-                              onClick={() => setAcao({ tipo: 'reativar', alvo: u })}
-                              aria-label={`Reativar ${u.login}`}
-                              title="Reativar acesso"
-                            >
-                              <UserCheck size={16} aria-hidden="true" />
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                className="botao-icone"
+                                onClick={() => setAcao({ tipo: 'perfil', alvo: u })}
+                                aria-label={`Alterar perfil de ${u.login}`}
+                                title="Alterar perfil"
+                              >
+                                <ShieldCheck size={16} aria-hidden="true" />
+                              </button>
+                              {u.ativo ? (
+                                <button
+                                  type="button"
+                                  className="botao-icone"
+                                  onClick={() => setAcao({ tipo: 'desativar', alvo: u })}
+                                  aria-label={`Desativar ${u.login}`}
+                                  title="Desativar acesso"
+                                >
+                                  <UserX size={16} aria-hidden="true" />
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="botao-icone"
+                                  onClick={() => setAcao({ tipo: 'reativar', alvo: u })}
+                                  aria-label={`Reativar ${u.login}`}
+                                  title="Reativar acesso"
+                                >
+                                  <UserCheck size={16} aria-hidden="true" />
+                                </button>
+                              )}
+                            </>
                           )}
-                        </>
-                      )}
-                    </td>
-                  </tr>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <section className="quadro grade-lateral__lado" aria-labelledby="titulo-perfis">
+              <div className="quadro__cabecalho">
+                <h2 id="titulo-perfis" className="quadro__titulo">Perfis</h2>
+              </div>
+              <dl className="lista-perfis">
+                {(Object.keys(DESCRICOES_PERFIL) as Perfil[]).map((p) => (
+                  <div key={p}>
+                    <dt className={`perfil perfil--${p.toLowerCase()}`}>{ROTULOS_PERFIL[p]}</dt>
+                    <dd>{DESCRICOES_PERFIL[p]}</dd>
+                  </div>
                 ))}
-              </tbody>
-            </table>
+              </dl>
+              <p className="nota quadro__mensagem">
+                Só entra quem está cadastrado e ativo. Mudanças de perfil valem na próxima ação da pessoa.
+              </p>
+            </section>
           </div>
-          <p className="nota">
-            Só acessa o IPAM quem está cadastrado aqui e ativo. Quem não tem cadastro é recusado,
-            mesmo com usuário e senha corretos.
-          </p>
-        </>
-      ) : aba === 'historico' ? (
-        <>
-          {historico.erro && <p className="alerta" role="alert">{historico.erro}</p>}
-          {historico.carregando && !historico.dados ? (
-            <EsqueletoTabela colunas={6} />
-          ) : (
-            <div className="tabela-rolagem">
+        ) : aba === 'historico' ? (
+          <>
+            {historico.erro && <p className="alerta" role="alert">{historico.erro}</p>}
+            {tabelaAuditoria(
               <table className="tabela">
                 <thead>
                   <tr>
@@ -277,7 +328,7 @@ export function PaginaUsuarios() {
                 <tbody>
                   {(historico.dados ?? []).map((r) => (
                     <tr key={r.id}>
-                      <td className="numerico">{formatarData(r.ocorridoEm)}</td>
+                      <td className="celula-data">{formatarData(r.ocorridoEm)}</td>
                       <td>{ROTULOS_ACAO[r.acao]}</td>
                       <td>{r.usuarioAlvo}</td>
                       <td>
@@ -290,20 +341,16 @@ export function PaginaUsuarios() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
-            </div>
-          )}
-          <p className="nota">Exibe os 200 registros mais recentes. O histórico não pode ser alterado.</p>
-        </>
-      ) : aba === 'exclusoes' ? (
-        <>
-          {exclusoes.erro && <p className="alerta" role="alert">{exclusoes.erro}</p>}
-          {exclusoes.carregando && !exclusoes.dados ? (
-            <EsqueletoTabela colunas={6} />
-          ) : exclusoes.dados && exclusoes.dados.length === 0 ? (
-            <p className="vazio">Nenhuma exclusão registrada.</p>
-          ) : (
-            <div className="tabela-rolagem">
+              </table>,
+              historico.carregando && !historico.dados,
+              historico.dados?.length === 0,
+              'Exibe os 200 registros mais recentes. O histórico não pode ser alterado.',
+            )}
+          </>
+        ) : aba === 'exclusoes' ? (
+          <>
+            {exclusoes.erro && <p className="alerta" role="alert">{exclusoes.erro}</p>}
+            {tabelaAuditoria(
               <table className="tabela">
                 <thead>
                   <tr>
@@ -318,29 +365,25 @@ export function PaginaUsuarios() {
                 <tbody>
                   {(exclusoes.dados ?? []).map((r) => (
                     <tr key={r.id}>
-                      <td className="numerico">{formatarData(r.ocorridoEm)}</td>
+                      <td className="celula-data">{formatarData(r.ocorridoEm)}</td>
                       <td>{r.tipo === 'DOMINIO' ? 'Domínio' : 'Sub-rede'}</td>
-                      <td className="numerico">{r.identificacao}</td>
+                      <td className={r.tipo === 'SUB_REDE' ? 'valor-mono' : undefined}>{r.identificacao}</td>
                       <td className="celula-detalhes">{r.detalhes ?? '—'}</td>
                       <td>{r.autor}</td>
                       <td>{r.motivo ?? '—'}</td>
                     </tr>
                   ))}
                 </tbody>
-              </table>
-            </div>
-          )}
-          <p className="nota">Exibe as 200 exclusões mais recentes. O histórico não pode ser alterado.</p>
-        </>
-      ) : aba === 'alteracoes' ? (
-        <>
-          {alteracoes.erro && <p className="alerta" role="alert">{alteracoes.erro}</p>}
-          {alteracoes.carregando && !alteracoes.dados ? (
-            <EsqueletoTabela colunas={6} />
-          ) : alteracoes.dados && alteracoes.dados.length === 0 ? (
-            <p className="vazio">Nenhuma alteração registrada.</p>
-          ) : (
-            <div className="tabela-rolagem">
+              </table>,
+              exclusoes.carregando && !exclusoes.dados,
+              exclusoes.dados?.length === 0,
+              'Exibe as 200 exclusões mais recentes. O histórico não pode ser alterado.',
+            )}
+          </>
+        ) : aba === 'alteracoes' ? (
+          <>
+            {alteracoes.erro && <p className="alerta" role="alert">{alteracoes.erro}</p>}
+            {tabelaAuditoria(
               <table className="tabela">
                 <thead>
                   <tr>
@@ -355,10 +398,8 @@ export function PaginaUsuarios() {
                 <tbody>
                   {(alteracoes.dados ?? []).map((r) => (
                     <tr key={r.id}>
-                      <td className="numerico">{formatarData(r.ocorridoEm)}</td>
-                      <td>
-                        <Link to={`/dominios/${r.itemId}`}>Domínio {r.identificacao}</Link>
-                      </td>
+                      <td className="celula-data">{formatarData(r.ocorridoEm)}</td>
+                      <td><Link to={`/dominios/${r.itemId}`}>Domínio {r.identificacao}</Link></td>
                       <td>{ROTULOS_CAMPO[r.campo] ?? r.campo}</td>
                       <td className="celula-detalhes">{r.valorAnterior ?? '—'}</td>
                       <td className="celula-detalhes">{r.valorNovo ?? '—'}</td>
@@ -366,91 +407,126 @@ export function PaginaUsuarios() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
-            </div>
-          )}
-          <p className="nota">Exibe as 200 alterações mais recentes. O histórico não pode ser alterado.</p>
-        </>
-      ) : (
-        <>
-          <div className="comandos">
-            <div className="comandos__grupo">
-              <label htmlFor="dias-retroativa" className="visualmente-oculto">Dias para buscar</label>
-              <select
-                id="dias-retroativa"
-                className="seletor"
-                value={diasRetroativa}
-                onChange={(e) => setDiasRetroativa(Number(e.target.value))}
-              >
-                <option value={1}>Último dia</option>
-                <option value={3}>Últimos 3 dias</option>
-                <option value={7}>Últimos 7 dias</option>
-                <option value={14}>Últimos 14 dias</option>
-              </select>
-              <button type="button" className="botao botao--sutil" onClick={() => setConfirmarRetroativa(true)}>
-                <History size={16} aria-hidden="true" />
-                Coleta retroativa
-              </button>
-              <button type="button" className="botao botao--sutil" onClick={coletas.recarregar}>
-                Atualizar lista
-              </button>
-            </div>
+              </table>,
+              alteracoes.carregando && !alteracoes.dados,
+              alteracoes.dados?.length === 0,
+              'Exibe as 200 alterações mais recentes. O histórico não pode ser alterado.',
+            )}
+          </>
+        ) : (
+          <div className="grade-lateral">
+            <section className="quadro grade-lateral__principal" aria-labelledby="titulo-coletas">
+              <div className="quadro__cabecalho">
+                <h2 id="titulo-coletas" className="quadro__titulo">Coletas recentes</h2>
+                <div className="quadro__ferramentas">
+                  {mediaConsultas !== null && (
+                    <span className="quadro__nota">
+                      {mediaConsultas.toLocaleString('pt-BR')} consultas por coleta agendada, em média
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    className="botao-icone"
+                    onClick={coletas.recarregar}
+                    aria-label="Atualizar lista de coletas"
+                    title="Atualizar lista"
+                  >
+                    <RefreshCw size={16} aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+              {coletas.erro && <p className="alerta quadro__mensagem" role="alert">{coletas.erro}</p>}
+              {coletas.carregando && !coletas.dados ? (
+                <EsqueletoTabela colunas={9} />
+              ) : coletas.dados && coletas.dados.length === 0 ? (
+                <p className="vazio quadro__mensagem">Nenhuma coleta registrada. A coleta do FortiAnalyzer pode estar desligada.</p>
+              ) : (
+                <div className="tabela-rolagem tabela-rolagem--embutida">
+                  <table className="tabela">
+                    <thead>
+                      <tr>
+                        <th scope="col">Início</th>
+                        <th scope="col">Origem</th>
+                        <th scope="col">Situação</th>
+                        <th scope="col">Período coletado</th>
+                        <th scope="col" className="celula-numero">Consultas</th>
+                        <th scope="col" className="celula-numero">IPs vistos</th>
+                        <th scope="col" className="celula-numero">Descobertos</th>
+                        <th scope="col" className="celula-numero">Expirados</th>
+                        <th scope="col" className="celula-numero">Duração</th>
+                        <th scope="col">Pedida por</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(coletas.dados ?? []).map((c) => (
+                        <tr key={c.id}>
+                          <td className="celula-data">{formatarData(c.iniciadaEm)}</td>
+                          <td>{ROTULOS_ORIGEM[c.origem]}</td>
+                          <td>
+                            <span className={`situacao situacao--${c.situacao.toLowerCase()}`}>
+                              {SITUACAO_COLETA[c.situacao]}
+                            </span>
+                            {c.erro && <span className="situacao__erro" title={c.erro}>{c.erro}</span>}
+                          </td>
+                          <td className="celula-data">
+                            {c.faixa
+                              ? <span className="valor-mono">{c.faixa}</span>
+                              : `${formatarData(c.janelaInicio)} a ${formatarData(c.janelaFim)}`}
+                          </td>
+                          <td className="celula-numero">{c.consultas.toLocaleString('pt-BR')}</td>
+                          <td className="celula-numero">{c.ipsRegistrados.toLocaleString('pt-BR')}</td>
+                          <td className="celula-numero">{c.ipsDescobertos.toLocaleString('pt-BR')}</td>
+                          <td className="celula-numero">{c.ipsExpirados.toLocaleString('pt-BR')}</td>
+                          <td className="celula-numero">{duracao(c)}</td>
+                          <td>{c.solicitadaPor ?? (c.origem === 'AGENDADA' ? 'Agendamento' : '—')}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              <p className="nota quadro__mensagem quadro__mensagem--rodape">Exibe as 50 coletas mais recentes.</p>
+            </section>
+
+            <section className="quadro grade-lateral__lado" aria-labelledby="titulo-retroativa">
+              <div className="quadro__cabecalho">
+                <h2 id="titulo-retroativa" className="quadro__titulo">Coleta retroativa</h2>
+              </div>
+              <div className="quadro__corpo">
+                <p className="nota retroativa__texto">
+                  Busca o histórico do FortiAnalyzer em janelas de 24 horas, uma por vez.
+                  Os IPs vistos entram como descobertos. Rode fora do horário de pico.
+                </p>
+                {erroColeta && <p className="alerta" role="alert">{erroColeta}</p>}
+                <div className="retroativa__controles">
+                  <label htmlFor="dias-retroativa" className="campo__rotulo">Período</label>
+                  <select
+                    id="dias-retroativa"
+                    className="seletor"
+                    value={diasRetroativa}
+                    onChange={(e) => setDiasRetroativa(Number(e.target.value))}
+                  >
+                    <option value={1}>Último dia</option>
+                    <option value={3}>Últimos 3 dias</option>
+                    <option value={7}>Últimos 7 dias</option>
+                    <option value={14}>Últimos 14 dias</option>
+                  </select>
+                  <button type="button" className="botao" onClick={() => setConfirmarRetroativa(true)}>
+                    <History size={16} aria-hidden="true" />
+                    Iniciar
+                  </button>
+                </div>
+                <p className="nota">Duração estimada: {estimativa(diasRetroativa)}.</p>
+              </div>
+            </section>
           </div>
-          {erroColeta && <p className="alerta" role="alert">{erroColeta}</p>}
-          {coletas.erro && <p className="alerta" role="alert">{coletas.erro}</p>}
-          {coletas.carregando && !coletas.dados ? (
-            <EsqueletoTabela colunas={12} />
-          ) : coletas.dados && coletas.dados.length === 0 ? (
-            <p className="vazio">Nenhuma coleta registrada. A coleta do FortiAnalyzer pode estar desligada.</p>
-          ) : (
-            <div className="tabela-rolagem">
-              <table className="tabela">
-                <thead>
-                  <tr>
-                    <th scope="col">Início</th>
-                    <th scope="col">Origem</th>
-                    <th scope="col">Faixa</th>
-                    <th scope="col">Período coletado</th>
-                    <th scope="col">Situação</th>
-                    <th scope="col">Duração</th>
-                    <th scope="col">Consultas</th>
-                    <th scope="col">IPs vistos</th>
-                    <th scope="col">Descobertos</th>
-                    <th scope="col">Expirados</th>
-                    <th scope="col">Pedida por</th>
-                    <th scope="col">Erro</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(coletas.dados ?? []).map((c) => (
-                    <tr key={c.id}>
-                      <td className="numerico">{formatarData(c.iniciadaEm)}</td>
-                      <td>{ROTULOS_ORIGEM[c.origem]}</td>
-                      <td className="numerico">{c.faixa ?? 'Todas as faixas'}</td>
-                      <td className="numerico">{formatarData(c.janelaInicio)} a {formatarData(c.janelaFim)}</td>
-                      <td>
-                        <span className={SITUACAO_COLETA[c.situacao].classe}>{SITUACAO_COLETA[c.situacao].rotulo}</span>
-                      </td>
-                      <td className="numerico">{duracao(c)}</td>
-                      <td className="numerico">{c.consultas.toLocaleString('pt-BR')}</td>
-                      <td className="numerico">{c.ipsRegistrados.toLocaleString('pt-BR')}</td>
-                      <td className="numerico">{c.ipsDescobertos.toLocaleString('pt-BR')}</td>
-                      <td className="numerico">{c.ipsExpirados.toLocaleString('pt-BR')}</td>
-                      <td>{c.solicitadaPor ?? (c.origem === 'AGENDADA' ? 'Agendamento' : '—')}</td>
-                      <td className="celula-detalhes">{c.erro ?? '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          <p className="nota">Exibe as 50 coletas mais recentes, agendadas e sob demanda.</p>
-        </>
-      )}
+        )}
+      </div>
+
       <DialogoConfirmacao
         aberto={confirmarRetroativa}
         titulo="Coleta retroativa"
-        mensagem={`Buscar no FortiAnalyzer ${diasRetroativa === 1 ? 'o último dia' : `os últimos ${diasRetroativa} dias`}, uma janela de 24 horas por vez. Cada dia pode levar alguns minutos e roda em segundo plano. Os IPs vistos entram como descobertos.`}
+        mensagem={`Buscar no FortiAnalyzer ${diasRetroativa === 1 ? 'o último dia' : `os últimos ${diasRetroativa} dias`}, uma janela de 24 horas por vez. Deve levar ${estimativa(diasRetroativa)} e roda em segundo plano. Os IPs vistos entram como descobertos.`}
         rotuloConfirmar="Iniciar"
         aoConfirmar={iniciarRetroativa}
         aoFechar={() => setConfirmarRetroativa(false)}

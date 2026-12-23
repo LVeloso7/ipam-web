@@ -1,34 +1,13 @@
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useState } from 'react'
 import { api, definirAoExpirarSessao, descartarTokenCsrf, definirAoNegarPerfil } from './api/cliente'
 import type { Perfil, Usuario } from './api/tipos'
 import { PaginaLogin } from './paginas/PaginaLogin'
-
-interface ContextoSessao {
-  usuario: string
-  perfil: Perfil
-  podeOperar: boolean
-  podeAdministrar: boolean
-  sair: () => Promise<void>
-}
+import { Contexto, type ContextoSessao } from './sessao'
 
 const NIVEL: Record<Perfil, number> = {
   LEITURA: 1,
   OPERACAO: 2,
   ADMINISTRACAO: 3,
-}
-
-export const ROTULOS_PERFIL: Record<Perfil, string> = {
-  LEITURA: 'Leitura',
-  OPERACAO: 'Operação',
-  ADMINISTRACAO: 'Administração',
-}
-
-const Contexto = createContext<ContextoSessao | null>(null)
-
-export function useSessao(): ContextoSessao {
-  const contexto = useContext(Contexto)
-  if (!contexto) throw new Error('useSessao precisa estar dentro de ProvedorSessao')
-  return contexto
 }
 
 // undefined = verificando; null = sem sessão; objeto = usuário logado

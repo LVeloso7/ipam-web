@@ -1,91 +1,50 @@
-import { useMemo, useState } from 'react'
-import { NavLink, useNavigate } from 'react-router'
-import { Plus } from 'lucide-react'
+import { useMemo } from 'react'
+import { Link, NavLink } from 'react-router'
 import { api } from '../api/cliente'
-import { useSessao } from '../sessao'
+import { useFavoritos } from '../favoritos'
 import { useCarregar } from '../useCarregar'
-import { DialogoNovoDominio } from './DialogoNovoDominio'
 
-// Mesmas faixas das marcas de escala da barra de ocupação (70% e 85%).
-
+// Atalhos para os domínios marcados como favoritos, dentro do menu lateral aberto.
 export function BarraDominios({ dominioAtual, versao }: { dominioAtual: number | null; versao: number }) {
-  const dominios = useCarregar(() => api.ocupacaoPorDominio(), [versao])
-  const { podeAdministrar } = useSessao()
-  const navegar = useNavigate()
-  const [filtro, setFiltro] = useState('')
-  const [novoAberto, setNovoAberto] = useState(false)
+  const dominios = useCarregar(() => api.listarDominios(), [versao])
+  const { favoritos } = useFavoritos()
 
-  const visiveis = useMemo(() => {
-    const busca = filtro.trim().toLocaleLowerCase('pt-BR')
-    return (dominios.dados ?? []).filter((dominio) =>
-      dominio.nome.toLocaleLowerCase('pt-BR').includes(busca))
-  }, [dominios.dados, filtro])
+  // Um favorito de domínio excluído some sozinho: só aparece o que ainda existe.
+  const visiveis = useMemo(
+    () => (dominios.dados ?? [])
+      .filter((dominio) => favoritos.has(dominio.id))
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
+    [dominios.dados, favoritos],
+  )
 
   return (
-    <aside className="lateral" aria-labelledby="titulo-dominios">
-      <div className="lateral__cabecalho">
-        <h2 id="titulo-dominios" className="lateral__titulo">
-          Domínios
-          {dominios.dados && <span className="lateral__contagem">{dominios.dados.length}</span>}
-        </h2>
-        {podeAdministrar && (
-          <button
-            type="button"
-            className="botao-icone"
-            onClick={() => setNovoAberto(true)}
-            aria-label="Criar novo domínio"
-            title="Criar novo domínio"
+    <section className="atalhos" aria-labelledby="titulo-atalhos">
+      <div className="atalhos__cabecalho">
+        <h2 id="titulo-atalhos" className="visualmente-oculto">Domínios favoritos</h2>
+        <span aria-hidden="true">Favoritos</span>
+      </div>
+
+      {dominios.erro && <p className="atalhos__vazio" role="alert">{dominios.erro}</p>}
+
+      <div className="atalhos__lista">
+        {visiveis.map((dominio) => (
+          <NavLink
+            key={dominio.id}
+            to={`/dominios/${dominio.id}`}
+            className={({ isActive }) =>
+              isActive || dominio.id === dominioAtual ? 'atalho atalho--ativo' : 'atalho'}
+            title={dominio.nome}
           >
-            <Plus size={18} aria-hidden="true" />
-          </button>
+            <span className="atalho__nome">{dominio.nome}</span>
+          </NavLink>
+        ))}
+
+        {dominios.dados && visiveis.length === 0 && (
+          <p className="atalhos__vazio">
+            Marque domínios com a estrela na página <Link to="/dominios">Domínios</Link> para vê-los aqui.
+          </p>
         )}
       </div>
-
-      <div className="filtro">
-        <label htmlFor="filtro-dominios" className="visualmente-oculto">Filtrar domínios por nome</label>
-        <input
-          id="filtro-dominios"
-          type="search"
-          value={filtro}
-          onChange={(evento) => setFiltro(evento.target.value)}
-          placeholder="Filtrar domínios"
-        />
-      </div>
-
-      {dominios.erro && <p className="alerta" role="alert">{dominios.erro}</p>}
-
-      <nav aria-label="Lista de domínios">
-        <ul className="dominios">
-          {visiveis.map((dominio) => {
-            return (
-              <li key={dominio.dominioId}>
-                <NavLink
-                  to={`/dominios/${dominio.dominioId}`}
-                  className={({ isActive }) =>
-                    isActive || dominio.dominioId === dominioAtual ? 'dominio dominio--ativa' : 'dominio'}
-                  title={dominio.nome}
-                >
-                  <span className="dominio__nome">{dominio.nome}</span>
-                </NavLink>
-              </li>
-            )
-          })}
-        </ul>
-      </nav>
-
-      {dominios.dados && visiveis.length === 0 && (
-        <p className="lateral__vazio">Nenhum domínio encontrado.</p>
-      )}
-
-      <DialogoNovoDominio
-        aberto={novoAberto}
-        aoFechar={() => setNovoAberto(false)}
-        aoCriar={(dominio) => {
-          setNovoAberto(false)
-          dominios.recarregar()
-          navegar(`/dominios/${dominio.id}`)
-        }}
-      />
-    </aside>
+    </section>
   )
 }
